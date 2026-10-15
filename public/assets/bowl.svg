@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 350">
+  <title>一碗饭的插画，非食堂实拍</title>
+  <ellipse cx="200" cy="295" rx="140" ry="20" fill="#234d3e" opacity=".08"/>
+  <path d="M94 160c5-65 204-65 212 0l-15 62c-23 83-159 83-183 0z" fill="#f6f0de" stroke="#244f40" stroke-width="5"/>
+  <ellipse cx="200" cy="160" rx="111" ry="61" fill="#fffaf0" stroke="#244f40" stroke-width="5"/>
+  <path d="M103 155c24-32 51-32 81-17 29-34 79-31 111 18-14 28-49 50-97 50-47 0-81-17-95-51z" fill="#f4e5c1"/>
+  <g stroke="#d6c19b" stroke-width="3" stroke-linecap="round"><path d="m118 163 8-3m14 14 8-3m16 13 8-3m13-11 8-3m11 16 8-3m22-10 8-3m14-10 8-3m-95-13 8-3m35-6 8-3m16 10 8-3"/></g>
+  <g fill="#6e9962" stroke="#31583e" stroke-width="3"><path d="M116 148c-28-37-14-53 8-49-4-29 20-38 33-14 13-25 36-15 31 10 26-2 34 19 10 32-28 17-52 27-82 21z"/><path d="m126 138 28-39m-16 22-15-2m24-10 17 0"/></g>
+  <g transform="translate(229 150) rotate(-18)"><rect x="-32" y="-35" width="65" height="50" rx="12" fill="#cf7751" stroke="#9e533d" stroke-width="3"/><path d="M-17-26v26M0-29v30m17-26v26" stroke="#edb27d" stroke-width="6" stroke-linecap="round"/></g>
+  <ellipse cx="188" cy="153" rx="35" ry="27" transform="rotate(18 188 153)" fill="#fffdf4" stroke="#dcc9a4" stroke-width="2"/>
+  <ellipse cx="190" cy="154" rx="17" ry="16" fill="#efb846"/>
+  <g fill="#d95740"><circle cx="123" cy="174" r="8"/><circle cx="269" cy="170" r="9"/><circle cx="260" cy="113" r="7"/></g>
+  <path d="M117 228c43 41 125 47 166-5" fill="none" stroke="#d7dfcc" stroke-width="12"/>
+  <path d="M170 271h62l-5 12h-52z" fill="#244f40"/>
+  <g stroke="#b58b56" stroke-width="6" stroke-linecap="round"><path d="m257 124 76-95M268 133l82-92"/></g>
+  <g fill="none" stroke="#244f40" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M174 80c-17-18 16-23 0-42M202 77c-15-18 16-24 0-42"/></g>
+</svg>

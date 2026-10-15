@@ -1,0 +1,1 @@
+﻿record_id,canteen_id,floor,window_name,dish_name,variant,price_cny,meal,observed_at,valid_from,valid_to,ingredient_declaration,allergen_declaration,access_policy,payment_method,source,permission,verified_by,status

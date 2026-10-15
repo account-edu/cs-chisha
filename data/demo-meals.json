@@ -1,0 +1,123 @@
+{
+  "notice": "全部为人工构造的交互演示样例，菜名、价格、口味及所在食堂均不代表真实供应，不可用于实际饮食限制判断。",
+  "items": [
+    {
+      "id": "rice",
+      "name": "演示 · 鸡肉饭套餐",
+      "canteenId": "haitang",
+      "price": 18,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "noodle",
+      "name": "演示 · 番茄鸡蛋面",
+      "canteenId": "ziteng",
+      "price": 14,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "regional",
+      "name": "演示 · 风味双拼饭",
+      "canteenId": "yulan",
+      "price": 22,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "bowl",
+      "name": "演示 · 杂蔬饭套餐",
+      "canteenId": "jingui",
+      "price": 16,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "dumpling",
+      "name": "演示 · 蒸饺配豆浆",
+      "canteenId": "ziteng",
+      "price": 10,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "breakfast",
+      "name": "演示 · 包子与粥",
+      "canteenId": "haitang",
+      "price": 8,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "spicy",
+      "name": "演示 · 香辣拌面",
+      "canteenId": "jingui",
+      "price": 15,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "soup",
+      "name": "演示 · 汤面套餐",
+      "canteenId": "yulan",
+      "price": 17,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    }
+  ]
+}

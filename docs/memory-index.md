@@ -1,0 +1,15 @@
+# 项目记忆索引
+- 项目：吃啥，校园饮食决策与交流平台，首期仅奉贤。
+- 来源：用户私有fork zhutao-coding/cs-chisha，本地feat/fengxian-mvp。
+- 原仓库仅readme.md，原文件保留。
+- 数据：data/catalog.json，四处官方目录；data/demo-meals.json，虚构菜单隔离。
+- 后端：server/app.mjs API；recommend.mjs规则；store.mjs本机持久化。
+- 界面：public/app.js、styles.css、assets/bowl.svg（原创代码插画）。
+- 用户数据：data/local/state.json，被.gitignore排除；浏览器收藏localStorage。
+- 调研：docs/奉贤食堂调研.md；来源页面查阅于2026-10-15。
+- 检查：npm run check；npm test（当前9项通过）。
+- 浏览器：桌面与手机主要流程已验证；纠错闭环通过；测试数据已清理。
+- 约束：无真实核验菜单；当前营业、价格、配料及准入未知；AI尚未接入。
+- 下步：现场采集→窗口核验→真实预算推荐→认证与多人社区→AI解释。
+- Skill：Sites采用本地流程；memory-system仅写本项目上下文与被忽略的运行时。
+- 钩子：未发现项目内.claude/skills，不修改全局skill。

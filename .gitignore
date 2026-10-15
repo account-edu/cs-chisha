@@ -1,0 +1,8 @@
+node_modules/
+data/local/
+.env
+.env.*
+!.env.example
+coverage/
+artifacts/
+.agent/memory-runtime/

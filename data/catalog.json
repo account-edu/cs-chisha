@@ -1,0 +1,194 @@
+{
+  "version": "2026-10-15.1",
+  "school": "上海师范大学",
+  "campus": {
+    "id": "fengxian",
+    "name": "奉贤校区"
+  },
+  "researchedAt": "2026-10-15",
+  "scopeNote": "仅覆盖奉贤四处食堂。目录来自官方介绍，当前菜单、价格、营业时间与准入尚未现场核验。",
+  "sources": [
+    {
+      "id": "official-fx",
+      "title": "奉贤饮食中心 · 食堂服务介绍",
+      "url": "https://houqin.shnu.edu.cn/fxys/list.htm",
+      "publisher": "上海师范大学后勤服务中心",
+      "publishedAt": null,
+      "accessedAt": "2026-10-15",
+      "scope": "食堂名称、楼层与餐饮类别",
+      "status": "official-directory"
+    },
+    {
+      "id": "summer-2026",
+      "title": "2026年暑期后勤服务时间安排",
+      "url": "https://houqin.shnu.edu.cn/_t1097/0c/c4/c31988a855236/page.psp",
+      "publisher": "上海师范大学后勤服务中心",
+      "publishedAt": "2026-07-09",
+      "accessedAt": "2026-10-15",
+      "scope": "历史假期安排，不能代表当前营业时间",
+      "validFrom": "2026-07-11",
+      "validTo": "2026-09-15",
+      "status": "historical"
+    },
+    {
+      "id": "holiday-2026",
+      "title": "2026年中秋节、国庆节假期后勤服务安排",
+      "url": "https://houqin.shnu.edu.cn/14/e6/c31988a857318/page.htm",
+      "publisher": "上海师范大学后勤服务中心",
+      "publishedAt": "2026-09-22",
+      "accessedAt": "2026-10-15",
+      "scope": "历史假期安排，不能代表当前营业状态",
+      "validFrom": "2026-09-25",
+      "validTo": "2026-10-07",
+      "status": "historical",
+      "validRanges": [
+        {
+          "from": "2026-09-25",
+          "to": "2026-09-27"
+        },
+        {
+          "from": "2026-10-01",
+          "to": "2026-10-07"
+        }
+      ]
+    }
+  ],
+  "canteens": [
+    {
+      "id": "ziteng",
+      "name": "紫藤苑",
+      "subtitle": "从早点到一碗热面",
+      "description": "早餐、面食与风味餐饮选择。",
+      "accent": "purple",
+      "categories": [
+        "breakfast",
+        "noodles",
+        "snacks"
+      ],
+      "tags": [
+        "早餐面食",
+        "风味小吃"
+      ],
+      "floors": [
+        {
+          "name": "一楼及学生街",
+          "summary": "早餐、面食与风味小吃"
+        },
+        {
+          "name": "二楼",
+          "summary": "自选菜和特色面饭"
+        }
+      ],
+      "locationNote": "详细入口与无障碍路线待现场核验",
+      "hours": null,
+      "priceRange": null,
+      "availability": "unknown",
+      "sourceIds": [
+        "official-fx"
+      ],
+      "checkedAt": "2026-10-15"
+    },
+    {
+      "id": "haitang",
+      "name": "海棠苑",
+      "subtitle": "好好吃一顿家常饭",
+      "description": "大众餐、小份菜与楼上风味餐饮。",
+      "accent": "coral",
+      "categories": [
+        "setmeal",
+        "noodles",
+        "snacks"
+      ],
+      "tags": [
+        "大众快餐",
+        "小份菜"
+      ],
+      "floors": [
+        {
+          "name": "一楼",
+          "summary": "大众快餐与小份菜"
+        },
+        {
+          "name": "二楼",
+          "summary": "面食与其他风味餐饮"
+        }
+      ],
+      "locationNote": "官方介绍为校园西南侧；具体路线待核验",
+      "hours": null,
+      "priceRange": null,
+      "availability": "unknown",
+      "sourceIds": [
+        "official-fx"
+      ],
+      "checkedAt": "2026-10-15"
+    },
+    {
+      "id": "yulan",
+      "name": "玉兰苑",
+      "subtitle": "换一种地方风味",
+      "description": "地方风味档口与分层餐饮空间。",
+      "accent": "green",
+      "categories": [
+        "regional",
+        "setmeal"
+      ],
+      "tags": [
+        "地方风味",
+        "分层餐饮"
+      ],
+      "floors": [
+        {
+          "name": "一楼",
+          "summary": "地方风味档口"
+        },
+        {
+          "name": "二楼",
+          "summary": "教工餐厅等；适用人群与准入待确认"
+        }
+      ],
+      "locationNote": "详细入口与各餐厅准入规则待核验",
+      "hours": null,
+      "priceRange": null,
+      "availability": "unknown",
+      "sourceIds": [
+        "official-fx"
+      ],
+      "checkedAt": "2026-10-15"
+    },
+    {
+      "id": "jingui",
+      "name": "金桂苑",
+      "subtitle": "和朋友慢慢吃",
+      "description": "风味餐饮与云餐厅空间。",
+      "accent": "gold",
+      "categories": [
+        "regional",
+        "social",
+        "noodles"
+      ],
+      "tags": [
+        "风味餐饮",
+        "聚会空间"
+      ],
+      "floors": [
+        {
+          "name": "一楼",
+          "summary": "风味特色餐饮"
+        },
+        {
+          "name": "二楼 · 云餐厅",
+          "summary": "多档口餐饮与社交空间；活动需另行确认"
+        }
+      ],
+      "locationNote": "云餐厅属于金桂苑二楼，不重复计为独立食堂",
+      "hours": null,
+      "priceRange": null,
+      "availability": "unknown",
+      "sourceIds": [
+        "official-fx"
+      ],
+      "checkedAt": "2026-10-15"
+    }
+  ],
+  "verifiedDishes": []
+}
