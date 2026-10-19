@@ -23,3 +23,5 @@
 - 两套目录数据未自动合并；主应用能力未经本机原型验收覆盖。详见docs/成果整合说明.md。
 - 原型运行数据及主应用.data均忽略；迁移仅处理Git跟踪文件，不移动或上传私有运行数据。
 - 整合验收：主应用npm ci和npm run build通过；原型新路径检查及9项测试通过；17个原型文件迁移内容一致；主应用源码/配置与528cdf1一致；文档链接和需求编号通过。
+
+- PR已创建：[account-edu/cs-chisha #1](https://github.com/account-edu/cs-chisha/pull/1)，来源zhutao-coding:feat/fengxian-mvp，目标master；已确认OPEN、非草稿、可合并，未合并或部署。

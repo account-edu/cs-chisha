@@ -2,7 +2,7 @@
 ## 恢复指令
 先读docs/memory-index.md、docs/persona.md及docs/成果整合说明.md，再检查Git状态。
 ## 当前状态
-- 日期：2026-10-19；按用户授权整合当前全部成果，准备从个人fork的feat/fengxian-mvp向account-edu/cs-chisha的master提交PR。
+- 日期：2026-10-19；按用户授权整合当前全部成果，已从个人fork的feat/fengxian-mvp向account-edu/cs-chisha的master创建[PR #1](https://github.com/account-edu/cs-chisha/pull/1)，待负责人审阅。
 - 主应用：保留上游528cdf1的React/TypeScript/Vite页面、账号管理与Node服务，根目录package.json版本1.0.0。
 - 参考原型：prototypes/fengxian-local，v0.1.0，Node.js >=22，无第三方运行依赖；在该目录npm start，端口4317。
 - 文档：docs/可行性研究报告.md、docs/软件需求规格说明书_SRS.md为v1.0评审稿。C0仅指原型864dba7；R1/R2需映射主应用能力。
