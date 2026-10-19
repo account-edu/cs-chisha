@@ -7,6 +7,8 @@
 - [版本记录](versions.md)
 - [首期范围决策](decisions/001-fengxian-local-first.md)
 
-现场采集模板：../data/field-survey-template.csv。
+现场采集模板：[field-survey-template.csv](../prototypes/fengxian-local/data/field-survey-template.csv)。
+
+- [成果整合说明](成果整合说明.md)：主应用与独立原型的版本、目录差异及后续对接。
 
 两份v1.0文档于2026-10-19编制，状态为项目评审稿。软件仍为v0.1.0；真实菜单、多用户社区和AI均需按SRS后续建设。文档中的费用、排期和质量门槛属于规划假设，不是实测结果或已经发生的支出。

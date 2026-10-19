@@ -1,0 +1,16 @@
+{
+  "name": "cs-chisha",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "吃啥 · 上海师范大学奉贤校区饮食探索",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch server/index.mjs",
+    "start": "node server/index.mjs",
+    "test": "node --test",
+    "check": "node scripts/check.mjs"
+  }
+}

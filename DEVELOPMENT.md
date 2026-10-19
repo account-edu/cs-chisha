@@ -1,4 +1,6 @@
-# 吃啥 · 奉贤校区 MVP
+# 吃啥 · 奉贤本机原型开发说明
+
+本文仅说明prototypes/fengxian-local中的独立本机原型。项目根目录保留负责人React主应用，其启动方式见[主应用说明](readme.md)。
 
 从上海师范大学奉贤校区的这一顿开始：查食堂、随机选一处、收藏、记笔记，共建可信的饮食信息。
 
@@ -9,11 +11,11 @@
 要求 Node.js 22 或更高版本。无第三方运行依赖，无需 npm install。
 
 ~~~powershell
-cd D:\codex_work\cs-chisha
+cd D:\codex_work\cs-chisha\prototypes\fengxian-local
 npm start
 ~~~
 
-打开 http://127.0.0.1:4317 。也可运行项目根目录的 Start-Chisha.cmd。
+打开 http://127.0.0.1:4317 。也可运行原型目录的 Start-Chisha.cmd。
 
 开发时运行 npm run dev。前端修改后刷新浏览器。
 
@@ -41,6 +43,8 @@ npm start
 
 ## 结构
 
+以下路径均相对于prototypes/fengxian-local；调研和报告统一位于项目根目录docs。
+
 ~~~text
 data/catalog.json           官方目录、字段状态与来源
 data/demo-meals.json        独立演示数据
@@ -50,7 +54,7 @@ server/app.mjs              本机HTTP API与静态文件
 server/recommend.mjs        规则筛选与随机选择
 server/store.mjs            串行、原子本机文件写入
 tests/                      推荐与HTTP集成测试
-docs/                       调研、边界和迭代记录
+../../docs/                 调研、边界和迭代记录
 ~~~
 
 ## 检查
@@ -64,8 +68,12 @@ npm test
 
 ## 下一步
 
-先使用 docs/奉贤食堂调研.md 和采集模板，核实少量窗口的真实菜单。再接入认证、数据库和审核，之后扩展真实菜品推荐、社区与AI解释。
+先使用 ../../docs/奉贤食堂调研.md 和采集模板，核实少量窗口的真实菜单。再接入认证、数据库和审核，之后扩展真实菜品推荐、社区与AI解释。
 
 ## 仓库
 
-基于用户的私有 fork 开发，本地分支为 feat/fengxian-mvp。原有 readme.md 保留不动。本次没有自动向负责人仓库提交内容。
+基于个人 fork 开发，功能分支为 feat/fengxian-mvp。保留上游 readme.md 的主应用说明，追加成果导航；协作通过个人 fork 功能分支向 account-edu/cs-chisha 的 master 发起PR。
+
+## 与主应用的关系
+
+该原型不替换根目录package.json、React页面、主应用API或数据。原型使用4317端口及自身data/local，主应用仍使用既有5173/8787端口和.data目录。两者目录、账号和记录不会自动同步。文档中的C0仅指原型基线864dba7，不代表对主应用当前能力的审计。

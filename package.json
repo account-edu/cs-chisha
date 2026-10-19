@@ -1,16 +1,29 @@
 {
-  "name": "cs-chisha",
-  "version": "0.1.0",
+  "name": "chisha-campus-food",
   "private": true,
+  "version": "1.0.0",
   "type": "module",
-  "description": "吃啥 · 上海师范大学奉贤校区饮食探索",
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
-    "dev": "node --watch server/index.mjs",
-    "start": "node server/index.mjs",
-    "test": "node --test",
-    "check": "node scripts/check.mjs"
+    "dev": "node server/dev.js",
+    "build": "tsc && vite build",
+    "preview": "node server/index.js",
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
   }
 }
