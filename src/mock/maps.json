@@ -5,6 +5,15 @@
     "sourceUrl": "https://houqin.shnu.edu.cn/fxys/list.htm",
     "places": [
       {
+        "id": "canteen-haitang",
+        "areaId": "area-hetang",
+        "name": "海棠苑食堂",
+        "kind": "canteen",
+        "x": 8.8,
+        "y": 65.4,
+        "floors": []
+      },
+      {
         "id": "canteen-ziteng",
         "areaId": "area-ziteng",
         "name": "紫藤苑食堂",

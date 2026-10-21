@@ -17,7 +17,7 @@ test('HTTP闭环：来源、CSRF、写入持久化、删除、输入限制和文
  const config=await(await fetch(base+'/api/config')).json();
  const headers={'Content-Type':'application/json','X-Chisha-Token':config.token};
  const cat=await(await fetch(base+'/api/catalog')).json();
- assert.equal(cat.canteens.length,4);
+ assert.equal(cat.canteens.length,5);
  let r=await fetch(base+'/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({canteenId:'ziteng',text:'本地笔记测试'})});
  assert.equal(r.status,403);
  r=await fetch(base+'/api/notes',{method:'POST',headers:{...headers,Origin:'https://example.com'},body:'{}'});

@@ -6,7 +6,7 @@
     "name": "奉贤校区"
   },
   "researchedAt": "2026-10-15",
-  "scopeNote": "仅覆盖奉贤四处食堂。目录来自官方介绍，当前菜单、价格、营业时间与准入尚未现场核验。",
+  "scopeNote": "先从奉贤校区食堂与校内店铺开始。目录来自公开资料，当前菜单、价格、营业时间与准入尚未现场核验。",
   "sources": [
     {
       "id": "official-fx",
@@ -54,6 +54,22 @@
     }
   ],
   "canteens": [
+    {
+      "id": "shida-xiaochu",
+      "name": "师大小厨",
+      "subtitle": "大学生活动中心旁的一餐选择",
+      "description": "位于大学生活动中心右侧区域，窗口与菜单资料待补充。",
+      "accent": "green",
+      "categories": ["setmeal", "regional"],
+      "tags": ["校内店铺", "大学生活动中心"],
+      "floors": [{"name":"店铺","summary":"窗口资料待管理员录入"}],
+      "locationNote": "大学生活动中心右半格子；地图位置为示意",
+      "hours": null,
+      "priceRange": null,
+      "availability": "unknown",
+      "sourceIds": [],
+      "checkedAt": "待现场核验"
+    },
     {
       "id": "ziteng",
       "name": "紫藤苑",
