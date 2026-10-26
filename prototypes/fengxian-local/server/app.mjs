@@ -7,7 +7,6 @@ import { createStore } from './store.mjs';
 
 const MIME = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.ico':'image/x-icon','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
 const allowedHost = (host) => /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host ?? '');
-const masterApiBase = process.env.CHISHA_MASTER_API_URL ?? 'http://127.0.0.1:8787';
 const safeHeaders = {
   'X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'no-referrer',
@@ -40,7 +39,8 @@ function validateEntry(data, catalog, kind) {
   return row;
 }
 
-export async function createApp({root, storeFile} = {}) {
+export async function createApp({root, storeFile, masterApiUrl} = {}) {
+  const masterApiBase=masterApiUrl ?? process.env.CHISHA_MASTER_API_URL ?? 'http://127.0.0.1:8787';
   const base=resolve(root ?? new URL('..',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1'));
   const catalog=JSON.parse(await readFile(resolve(base,'data/catalog.json'),'utf8'));
   const demo=JSON.parse(await readFile(resolve(base,'data/demo-meals.json'),'utf8'));
@@ -56,13 +56,19 @@ export async function createApp({root, storeFile} = {}) {
       if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) throw new InputError('不允许跨来源访问',403);
       if (url.pathname.startsWith('/master-api/')) {
         const upstreamPath='/api/'+url.pathname.slice('/master-api/'.length);
-        if (!/^(campuses\/shnu-fengxian\/(?:map|stalls)|auth\/(?:session|login|logout|register)|admin\/(?:login|session|logout|maps\/shnu-fengxian|stalls(?:\/[^/]+(?:\/dishes)?)?|invites|uploads)|uploads\/[a-f0-9-]+\.(?:png|jpg|webp|gif))$/i.test(upstreamPath.slice(5))) throw new InputError('接口不存在',404);
+        if (!/^(health|recommendations|reviews(?:\/[^/]+(?:\/(?:vote|replies))?)?|reports|submissions|me\/(?:profile|favorites|dining-history(?:\/[^/]+)?)|admin\/(?:reports|submissions)(?:\/[^/]+\/resolve)?|campuses\/shnu-fengxian\/(?:map|stalls)|auth\/(?:session|login|logout|register)|admin\/(?:login|session|logout|maps\/shnu-fengxian|stalls(?:\/[^/]+(?:\/dishes)?)?|invites|uploads)|uploads\/[a-f0-9-]+\.(?:png|jpg|webp|gif))$/i.test(upstreamPath.slice(5))) throw new InputError('接口不存在',404);
         const chunks=[];
-        if (!['GET','HEAD'].includes(req.method)) for await (const chunk of req) chunks.push(chunk);
+        let size=0;
+        if (!['GET','HEAD'].includes(req.method)) for await (const chunk of req) {
+          size+=chunk.length;
+          if(size>12*1024*1024) throw new InputError('提交内容过大',413);
+          chunks.push(chunk);
+        }
         const headers={};
+        if (req.headers.origin) headers.origin=req.headers.origin;
         if (req.headers.cookie) headers.cookie=req.headers.cookie;
         if (req.headers['content-type']) headers['content-type']=req.headers['content-type'];
-        const upstream=await fetch(masterApiBase+upstreamPath+url.search,{method:req.method,headers,body:chunks.length?Buffer.concat(chunks):undefined,redirect:'manual'});
+        const upstream=await fetch(masterApiBase+upstreamPath+url.search,{method:req.method,headers,body:chunks.length?Buffer.concat(chunks):undefined,redirect:'manual',signal:AbortSignal.timeout(10000)});
         const responseHeaders={...safeHeaders,'Content-Type':upstream.headers.get('content-type')||'application/json; charset=utf-8'};
         const cookies=upstream.headers.getSetCookie?.()||[];
         if(cookies.length)responseHeaders['Set-Cookie']=cookies;

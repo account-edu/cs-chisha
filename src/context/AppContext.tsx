@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   University,
   Campus,
@@ -28,6 +28,8 @@ import {
 } from '../mock/data';
 import { getCampusStalls } from '../services/campusData';
 import { getUserSession, logoutUser, registerUser } from '../services/auth';
+import { getReviews, createReview, createReply, setVote, createReport, getReports, decideReport, createSubmission, getSubmissions, decideSubmission } from '../services/community';
+import { saveTasteProfile, saveFavorite, getDiningHistory, saveDiningRecord } from '../services/profile';
 
 interface AppContextType {
   // Universities & Location hierarchy
@@ -49,12 +51,12 @@ interface AppContextType {
 
   // Reviews
   reviews: Review[];
-  addReview: (review: Omit<Review, 'id' | 'createdAt' | 'upvotes' | 'downvotes' | 'replies' | 'status'>) => void;
-  addReviewReply: (reviewId: string, content: string) => void;
+  addReview: (review: Omit<Review, 'id' | 'createdAt' | 'upvotes' | 'downvotes' | 'replies' | 'status'>) => Promise<boolean>;
+  addReviewReply: (reviewId: string, content: string) => Promise<boolean>;
   toggleUpvote: (reviewId: string) => void;
   toggleDownvote: (reviewId: string) => void;
   toggleFavoriteReview: (reviewId: string) => void;
-  reportReview: (reviewId: string, reason: ReportItem['reason'], description: string) => void;
+  reportReview: (reviewId: string, reason: ReportItem['reason'], description: string) => Promise<boolean>;
 
   // Auth & User Profile
   currentUser: User | null;
@@ -70,19 +72,19 @@ interface AppContextType {
     profile: TasteProfile,
     password: string
   ) => Promise<{ success: boolean; message: string }>;
-  updateTasteProfile: (profile: TasteProfile) => void;
+  updateTasteProfile: (profile: TasteProfile) => Promise<boolean>;
   toggleFavoriteStall: (stallId: string) => void;
   toggleFavoriteDish: (dishId: string) => void;
 
   // Dining History
   diningHistory: DiningRecord[];
-  addDiningRecord: (record: Omit<DiningRecord, 'id'>) => void;
+  addDiningRecord: (record: Omit<DiningRecord, 'id'>) => Promise<boolean>;
 
   // Admin & Crowdsource
   inviteCodes: InviteCode[];
   generateInviteCodes: (universityName: string, canteenName: string, prefix: string, count: number) => string[];
   submissions: DishSubmission[];
-  submitDish: (data: Omit<DishSubmission, 'id' | 'submittedAt' | 'status'>) => void;
+  submitDish: (data: Omit<DishSubmission, 'id' | 'submittedAt' | 'status'>) => Promise<boolean>;
   auditSubmission: (id: string, status: 'approved' | 'rejected') => void;
   reports: ReportItem[];
   resolveReport: (reportId: string, action: 'delete_review' | 'dismiss') => void;
@@ -115,9 +117,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedCategory, setSelectedCategory] = useState<AreaCategory | 'all'>('all');
 
   // Stalls & reviews
-  const [stalls, setStalls] = useState<Stall[]>(MOCK_STALLS);
+  const [stalls, setStalls] = useState<Stall[]>([]);
   const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
-  const [reviews, setReviews] = useState<Review[]>(MOCK_REVIEWS);
+  const [reviews, setReviews] = useState<Review[]>([]);
 
   // User & Auth
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -126,8 +128,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Admin & Invites & Reports
   const [inviteCodes, setInviteCodes] = useState<InviteCode[]>(INITIAL_INVITE_CODES);
-  const [submissions, setSubmissions] = useState<DishSubmission[]>(INITIAL_SUBMISSIONS);
-  const [reports, setReports] = useState<ReportItem[]>(INITIAL_REPORTS);
+  const [submissions, setSubmissions] = useState<DishSubmission[]>([]);
+  const [reports, setReports] = useState<ReportItem[]>([]);
+
+  const activeUserId = useRef<string | null>(null);
+  activeUserId.current = currentUser?.id || null;
 
   // UI Modals
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -142,7 +147,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let active = true;
     const loadStalls = () => getCampusStalls(selectedCampusId).then((campusStalls) => {
       if (active) setStalls(campusStalls);
-    });
+    }).catch(() => { if (active) showToast('窗口菜单暂时无法加载', 'error'); });
     loadStalls();
     window.addEventListener('chisha:catalog-updated', loadStalls);
     return () => { active = false; window.removeEventListener('chisha:catalog-updated', loadStalls); };
@@ -166,6 +171,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 3200);
   };
 
+  useEffect(() => {
+    let active = true;
+    setReviews([]);
+    getReviews(selectedCampusId).then(rows => { if (active) setReviews(rows); })
+      .catch(() => { if (active) showToast('评价暂时无法加载，请稍后重试', 'error'); });
+    return () => { active = false; };
+  }, [selectedCampusId, currentUser?.id]);
+
+  useEffect(() => {
+    let active = true;
+    setDiningHistory([]);
+    if (currentUser) getDiningHistory().then(rows => { if (active) setDiningHistory(rows); }).catch(() => {
+      if (active) showToast('就餐记录暂时无法加载', 'error');
+    });
+    return () => { active = false; };
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    let active = true;
+    setReports([]); setSubmissions([]);
+    if (isAdminAuthenticated) Promise.all([getReports(), getSubmissions()]).then(([reports, submissions]) => {
+      if (active) { setReports(reports); setSubmissions(submissions); }
+    }).catch(() => { if (active) showToast('审核队列暂时无法加载', 'error'); });
+    return () => { active = false; };
+  }, [isAdminAuthenticated]);
+
+  async function remote<T>(operation: () => Promise<T>, success?: string): Promise<T | null> {
+    try {
+      const result = await operation();
+      if (success) showToast(success, 'success');
+      return result;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '保存失败，请稍后重试', 'error');
+      return null;
+    }
+  }
+  function ensureUser() {
+    if (currentUser) return true;
+    openAuthModal('login');
+    return false;
+  }
+  const catalogChanged = () => window.dispatchEvent(new Event('chisha:catalog-updated'));
+
   const selectedUniversity = universities.find((u) => u.id === selectedUnivId) || universities[0];
   const selectedCampus =
     selectedUniversity.campuses.find((c) => c.id === selectedCampusId) || selectedUniversity.campuses[0];
@@ -175,7 +223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const filteredStalls = stalls.filter((stall) => {
     if (stall.universityId !== selectedUniversity.id) return false;
     if (stall.campusId !== selectedCampus.id) return false;
-    if (selectedAreaId === 'area-dining' && !['area-ziteng', 'area-jingui', 'area-yulan', 'area-shida-xiaochu'].includes(stall.areaId)) return false;
+    if (selectedAreaId === 'area-dining' && !['area-hetang', 'area-ziteng', 'area-jingui', 'area-yulan', 'area-shida-xiaochu'].includes(stall.areaId)) return false;
     if (selectedAreaId && selectedAreaId !== 'area-dining' && stall.areaId !== selectedAreaId) return false;
     if (selectedCategory !== 'all' && stall.category !== selectedCategory) return false;
     return true;
@@ -208,109 +256,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedAreaId(areaId);
   };
 
-  // Review interactions
-  const addReview = (reviewData: Omit<Review, 'id' | 'createdAt' | 'upvotes' | 'downvotes' | 'replies' | 'status'>) => {
-    const newRev: Review = {
-      ...reviewData,
-      id: `rev-${Date.now()}`,
-      createdAt: '刚刚',
-      upvotes: 0,
-      downvotes: 0,
-      replies: [],
-      status: 'active',
-      isUserUpvoted: false,
-      isUserDownvoted: false,
-    };
-    setReviews((prev) => [newRev, ...prev]);
-    showToast('评价发布成功！已实时展示于评论区与精选瀑布流', 'success');
+  // Community changes are only shown after the server confirms persistence.
+  const addReview = async (input: Omit<Review, 'id' | 'createdAt' | 'upvotes' | 'downvotes' | 'replies' | 'status'>) => {
+    if (!ensureUser()) return false;
+    const actor = activeUserId.current;
+    const result = await remote(() => createReview(input), '评价已保存');
+    if (!result || actor !== activeUserId.current) return false;
+    setReviews(prev => [result, ...prev]); catalogChanged();
+    return true;
   };
-
-  const addReviewReply = (reviewId: string, content: string) => {
-    if (!currentUser) {
-      openAuthModal('login');
-      return;
+  const addReviewReply = async (id: string, content: string) => {
+    if (!ensureUser()) return false;
+    const actor = activeUserId.current;
+    const result = await remote(() => createReply(id, content), '回复已保存');
+    if (!result || actor !== activeUserId.current) return false;
+    setReviews(prev => prev.map(r => r.id === id ? { ...r, replies: [...r.replies, result] } : r));
+    return true;
+  };
+  const vote = async (id: string, direction: 'up' | 'down') => {
+    if (!ensureUser()) return;
+    const actor = activeUserId.current;
+    const review = reviews.find(r => r.id === id);
+    const clear = direction === 'up' ? review?.isUserUpvoted : review?.isUserDownvoted;
+    const result = await remote(() => setVote(id, clear ? null : direction));
+    if (result && actor === activeUserId.current) setReviews(prev => prev.map(r => r.id === id ? result : r));
+  };
+  const toggleUpvote = (id: string) => { void vote(id, 'up'); };
+  const toggleDownvote = (id: string) => { void vote(id, 'down'); };
+  const toggleFavoriteReview = async (id: string) => {
+    if (!ensureUser()) return;
+    const actor = activeUserId.current;
+    const favorite = !reviews.find(r => r.id === id)?.isFavorited;
+    const result = await remote(() => saveFavorite('review', id, favorite), favorite ? '已收藏评价' : '已取消收藏');
+    if (result && actor === activeUserId.current) {
+      setCurrentUser(prev => prev ? { ...prev, favorites: result } : prev);
+      setReviews(prev => prev.map(r => r.id === id ? { ...r, isFavorited: favorite } : r));
     }
-    const newReply: ReviewReply = {
-      id: `rep-${Date.now()}`,
-      reviewId,
-      userId: currentUser.id,
-      userName: currentUser.name,
-      userAvatar: currentUser.avatar,
-      userRole: currentUser.role,
-      content,
-      createdAt: '刚刚',
-      upvotes: 0,
-    };
-    setReviews((prev) =>
-      prev.map((r) => (r.id === reviewId ? { ...r, replies: [...r.replies, newReply] } : r))
-    );
-    showToast('回复成功', 'success');
   };
-
-  const toggleUpvote = (reviewId: string) => {
-    setReviews((prev) =>
-      prev.map((r) => {
-        if (r.id !== reviewId) return r;
-        const wasUpvoted = !!r.isUserUpvoted;
-        return {
-          ...r,
-          isUserUpvoted: !wasUpvoted,
-          upvotes: wasUpvoted ? r.upvotes - 1 : r.upvotes + 1,
-          // cancel downvote if upvoting
-          isUserDownvoted: wasUpvoted ? r.isUserDownvoted : false,
-          downvotes: !wasUpvoted && r.isUserDownvoted ? Math.max(0, r.downvotes - 1) : r.downvotes,
-        };
-      })
-    );
-  };
-
-  const toggleDownvote = (reviewId: string) => {
-    setReviews((prev) =>
-      prev.map((r) => {
-        if (r.id !== reviewId) return r;
-        const wasDownvoted = !!r.isUserDownvoted;
-        return {
-          ...r,
-          isUserDownvoted: !wasDownvoted,
-          downvotes: wasDownvoted ? r.downvotes - 1 : r.downvotes + 1,
-          isUserUpvoted: wasDownvoted ? r.isUserUpvoted : false,
-          upvotes: !wasDownvoted && r.isUserUpvoted ? Math.max(0, r.upvotes - 1) : r.upvotes,
-        };
-      })
-    );
-  };
-
-  const toggleFavoriteReview = (reviewId: string) => {
-    setReviews((prev) =>
-      prev.map((r) => {
-        if (r.id !== reviewId) return r;
-        const willFav = !r.isFavorited;
-        showToast(willFav ? '已加入我的收藏' : '已取消收藏', 'info');
-        return { ...r, isFavorited: willFav };
-      })
-    );
-  };
-
-  const reportReview = (reviewId: string, reason: ReportItem['reason'], description: string) => {
-    const rev = reviews.find((r) => r.id === reviewId);
-    if (!rev) return;
-
-    const newReport: ReportItem = {
-      id: `rep-${Date.now()}`,
-      reviewId,
-      reporterId: currentUser?.id || 'anonymous',
-      reporterName: currentUser?.name || '匿名同学',
-      targetContent: rev.content.slice(0, 60) + (rev.content.length > 60 ? '...' : ''),
-      stallName: rev.stallName,
-      reason,
-      description,
-      reportedAt: new Date().toLocaleString(),
-      status: 'pending',
-    };
-
-    setReports((prev) => [newReport, ...prev]);
-    setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, isReported: true } : r)));
-    showToast('举报已提交，后台管理员将严审恶意差评并依规处理', 'info');
+  const reportReview = async (id: string, reason: ReportItem['reason'], description: string) => {
+    if (!ensureUser()) return false;
+    const actor = activeUserId.current;
+    const result = await remote(() => createReport(id, reason, description), '举报已受理，等待核查');
+    if (!result || actor !== activeUserId.current) return false;
+    setReviews(prev => prev.map(r => r.id === id ? { ...r, isReported: true } : r));
+    return true;
   };
 
   // Auth & Profile
@@ -358,58 +347,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .catch((error) => ({ success: false, message: error instanceof Error ? error.message : '注册失败，请稍后重试。' }));
   };
 
-  const updateTasteProfile = (profile: TasteProfile) => {
-    if (!currentUser) return;
-    setCurrentUser({
-      ...currentUser,
-      tasteProfile: profile,
-    });
-    showToast('个人口味画像已更新，AI 推荐将即刻适配新偏好', 'success');
+  const updateTasteProfile = async (profile: TasteProfile) => {
+    if (!ensureUser()) return false;
+    const actor = activeUserId.current;
+    const result = await remote(() => saveTasteProfile(profile), '个人偏好已保存到账号');
+    if (!result || actor !== activeUserId.current) return false;
+    setCurrentUser(prev => prev ? { ...prev, tasteProfile: result.tasteProfile || profile } : prev);
+    return true;
   };
-
-  const toggleFavoriteStall = (stallId: string) => {
-    if (!currentUser) {
-      openAuthModal('login');
-      return;
-    }
-    const currentFavs = currentUser.favorites.stallIds;
-    const exists = currentFavs.includes(stallId);
-    const nextFavs = exists ? currentFavs.filter((id) => id !== stallId) : [...currentFavs, stallId];
-    setCurrentUser({
-      ...currentUser,
-      favorites: {
-        ...currentUser.favorites,
-        stallIds: nextFavs,
-      },
-    });
-    showToast(exists ? '已从关注店铺移除' : '已收藏该档口！', 'info');
+  const favorite = async (kind: 'stall' | 'dish', id: string) => {
+    if (!currentUser) { openAuthModal('login'); return; }
+    const actor = activeUserId.current;
+    const key = kind === 'stall' ? 'stallIds' : 'dishIds';
+    const enabled = !currentUser.favorites[key].includes(id);
+    const result = await remote(() => saveFavorite(kind, id, enabled), enabled ? '已保存收藏' : '已取消收藏');
+    if (result && actor === activeUserId.current) setCurrentUser(prev => prev ? { ...prev, favorites: result } : prev);
   };
-
-  const toggleFavoriteDish = (dishId: string) => {
-    if (!currentUser) {
-      openAuthModal('login');
-      return;
-    }
-    const currentFavs = currentUser.favorites.dishIds;
-    const exists = currentFavs.includes(dishId);
-    const nextFavs = exists ? currentFavs.filter((id) => id !== dishId) : [...currentFavs, dishId];
-    setCurrentUser({
-      ...currentUser,
-      favorites: {
-        ...currentUser.favorites,
-        dishIds: nextFavs,
-      },
-    });
-    showToast(exists ? '已取消收藏菜品' : '已收藏菜品，AI 将优先推荐类似风味！', 'success');
-  };
-
-  const addDiningRecord = (record: Omit<DiningRecord, 'id'>) => {
-    const newRecord: DiningRecord = {
-      ...record,
-      id: `dh-${Date.now()}`,
-    };
-    setDiningHistory((prev) => [newRecord, ...prev]);
-    showToast('已记下一餐！AI 会据此动态调整下顿推荐', 'success');
+  const toggleFavoriteStall = (id: string) => { void favorite('stall', id); };
+  const toggleFavoriteDish = (id: string) => { void favorite('dish', id); };
+  const addDiningRecord = async (input: Omit<DiningRecord, 'id'>) => {
+    if (!ensureUser()) return false;
+    const actor = activeUserId.current;
+    const result = await remote(() => saveDiningRecord(input), '已保存这次就餐记录');
+    if (!result || actor !== activeUserId.current) return false;
+    setDiningHistory(prev => [result, ...prev]);
+    return true;
   };
 
   // Admin Actions
@@ -444,76 +406,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return generatedCodes;
   };
 
-  const submitDish = (data: Omit<DishSubmission, 'id' | 'submittedAt' | 'status'>) => {
-    const newSub: DishSubmission = {
-      ...data,
-      id: `sub-${Date.now()}`,
-      submittedAt: new Date().toLocaleString(),
-      status: 'pending',
-    };
-    setSubmissions((prev) => [newSub, ...prev]);
+  const submitDish = async (input: Omit<DishSubmission, 'id' | 'submittedAt' | 'status'>) => {
+    if (!ensureUser()) return false;
+    const result = await remote(() => createSubmission(input), '投稿已保存，等待管理员审核');
+    if (!result) return false;
     setIsContributeModalOpen(false);
-    showToast('提交成功！已进入后台审核队列，审核通过后全员可见。', 'success');
+    return true;
   };
-
-  const auditSubmission = (id: string, status: 'approved' | 'rejected') => {
-    const sub = submissions.find((s) => s.id === id);
-    if (!sub) return;
-
-    setSubmissions((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, status } : s))
-    );
-
-    if (status === 'approved') {
-      // Add dish to target stall
-      const newDish: Dish = {
-        id: `dish-crowd-${Date.now()}`,
-        stallId: sub.stallId,
-        stallName: sub.stallName,
-        name: sub.dishName,
-        price: sub.price,
-        taste: sub.taste,
-        tasteTags: [sub.taste.split('·')[0] || '特色'],
-        ingredients: sub.ingredients,
-        spicyLevel: 1,
-        rating: 5.0,
-        reviewCount: 1,
-        recommendationRate: 100,
-        imageUrl: sub.imageUrl,
-        isAuditApproved: true,
-        submittedBy: sub.submittedBy,
-        mealTypes: ['lunch', 'dinner'],
-      };
-
-      setStalls((prev) =>
-        prev.map((stall) =>
-          stall.id === sub.stallId
-            ? { ...stall, dishes: [newDish, ...stall.dishes] }
-            : stall
-        )
-      );
-      showToast(`审核已通过：${sub.dishName} 已上线至对应档口！`, 'success');
-    } else {
-      showToast(`已驳回菜品：${sub.dishName}`, 'info');
-    }
+  const auditSubmission = async (id: string, status: 'approved' | 'rejected') => {
+    const result = await remote(() => decideSubmission(id, status), '审核结果已保存');
+    if (result) { setSubmissions(prev => prev.map(s => s.id === id ? result : s)); catalogChanged(); }
   };
-
-  const resolveReport = (reportId: string, action: 'delete_review' | 'dismiss') => {
-    const rep = reports.find((r) => r.id === reportId);
-    if (!rep) return;
-
+  const resolveReport = async (id: string, action: 'delete_review' | 'dismiss') => {
+    const notes = window.prompt('请填写本次处置的核查依据：');
+    if (!notes?.trim()) return;
+    const result = await remote(() => decideReport(id, action, notes), '处置结果已保存');
+    if (!result) return;
+    setReports(prev => prev.map(r => r.id === id ? result : r));
     if (action === 'delete_review') {
-      // Mark review as deleted
-      setReviews((prev) => prev.filter((r) => r.id !== rep.reviewId));
-      setReports((prev) =>
-        prev.map((r) => (r.id === reportId ? { ...r, status: 'approved_delete' } : r))
-      );
-      showToast('已确认违规！恶意差评已从社区永久下架删除。', 'success');
-    } else {
-      setReports((prev) =>
-        prev.map((r) => (r.id === reportId ? { ...r, status: 'rejected' } : r))
-      );
-      showToast('已驳回举报，该评价保留。', 'info');
+      setReviews(prev => prev.filter(r => r.id !== result.reviewId)); catalogChanged();
     }
   };
 

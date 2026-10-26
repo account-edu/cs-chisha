@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { TasteProfile, UserRole } from '../../types';
 import {
@@ -35,9 +35,9 @@ export const UserProfileView: React.FC = () => {
     currentUser?.tasteProfile || {
       spicyPreference: '微辣',
       favoriteFlavors: ['清淡', '鲜香'],
-      dislikedIngredients: ['香菜'],
+      dislikedIngredients: [],
       budgetRange: [10, 22],
-      dietaryGoal: '养胃清淡',
+      dietaryGoal: '常规均衡',
     }
   );
 
@@ -50,6 +50,14 @@ export const UserProfileView: React.FC = () => {
   const [newDiningPrice, setNewDiningPrice] = useState('15');
   const [newDiningRating, setNewDiningRating] = useState(5);
   const [newDiningComment, setNewDiningComment] = useState('');
+
+  useEffect(() => {
+    setProfile(currentUser?.tasteProfile || {
+      spicyPreference: '微辣', favoriteFlavors: [], dislikedIngredients: [],
+      budgetRange: [1, 200], dietaryGoal: '常规均衡',
+    });
+    setShowAddDiningModal(false); setNewDiningComment('');
+  }, [currentUser?.id, currentUser?.tasteProfile]);
 
   if (!currentUser) {
     return (
@@ -112,20 +120,21 @@ export const UserProfileView: React.FC = () => {
     updateTasteProfile(profile);
   };
 
-  const handleAddDiningSubmit = (e: React.FormEvent) => {
+  const handleAddDiningSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDiningDish.trim()) return;
 
-    addDiningRecord({
-      date: '2026-10-15 (刚刚)',
+    const saved = await addDiningRecord({
+      date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }),
       mealType: 'lunch',
       stallName: newDiningStall,
       dishName: newDiningDish.trim(),
-      price: parseFloat(newDiningPrice) || 15,
+      price: Number(newDiningPrice),
       rating: newDiningRating,
       comment: newDiningComment,
     });
 
+    if (!saved) return;
     setShowAddDiningModal(false);
     setNewDiningDish('');
     setNewDiningComment('');

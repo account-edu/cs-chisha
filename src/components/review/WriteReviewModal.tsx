@@ -26,9 +26,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({ stall, onClo
   const [valueScore, setValueScore] = useState(5);
   const [selectedDishId, setSelectedDishId] = useState(stall.dishes[0]?.id || '');
   const [content, setContent] = useState('');
-  const [photos, setPhotos] = useState<string[]>([
-    'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=600&q=80'
-  ]);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [customPhotoInput, setCustomPhotoInput] = useState('');
 
   // Sample quick food photos to add
@@ -56,7 +54,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({ stall, onClo
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       openAuthModal('login');
@@ -65,7 +63,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({ stall, onClo
 
     const dish = stall.dishes.find((d) => d.id === selectedDishId);
 
-    addReview({
+    const saved = await addReview({
       stallId: stall.id,
       stallName: stall.name,
       dishId: dish?.id,
@@ -83,7 +81,7 @@ export const WriteReviewModal: React.FC<WriteReviewModalProps> = ({ stall, onClo
       photos,
     });
 
-    onClose();
+    if (saved) onClose();
   };
 
   return (

@@ -59,18 +59,18 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ stall, filterBySta
 
   // Calculate stats
   const totalCount = displayedReviews.length;
-  const avgRating = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.rating, 0) / totalCount : 5.0;
-  const avgTaste = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.tasteScore, 0) / totalCount : 4.8;
-  const avgPortion = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.portionScore, 0) / totalCount : 4.7;
-  const avgValue = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.valueScore, 0) / totalCount : 4.8;
+  const avgRating = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.rating, 0) / totalCount : 0;
+  const avgTaste = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.tasteScore, 0) / totalCount : 0;
+  const avgPortion = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.portionScore, 0) / totalCount : 0;
+  const avgValue = totalCount > 0 ? displayedReviews.reduce((sum, r) => sum + r.valueScore, 0) / totalCount : 0;
 
-  const handleSendReply = (reviewId: string) => {
+  const handleSendReply = async (reviewId: string) => {
     if (!replyInput.trim()) return;
     if (!currentUser) {
       openAuthModal('login');
       return;
     }
-    addReviewReply(reviewId, replyInput.trim());
+    if (!await addReviewReply(reviewId, replyInput.trim())) return;
     setReplyInput('');
     setActiveReplyReviewId(null);
   };
@@ -82,7 +82,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ stall, filterBySta
         <div className="flex items-center gap-6">
           <div className="text-center md:text-left">
             <div className="text-4xl font-extrabold text-orange-600 tracking-tight">
-              {avgRating.toFixed(1)}
+              {totalCount ? avgRating.toFixed(1) : '暂无'}
             </div>
             <div className="flex items-center justify-center md:justify-start text-amber-500 text-sm mt-1">
               {'★'.repeat(Math.round(avgRating))}
