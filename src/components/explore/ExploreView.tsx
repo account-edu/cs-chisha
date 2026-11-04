@@ -10,6 +10,8 @@ interface ExploreViewProps {
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string) => void;
   onRecommend: () => void;
+  currentSubView: 'canteens' | 'map' | 'stalls';
+  onSubViewChange: (view: 'canteens' | 'map' | 'stalls') => void;
 }
 
 const canteens4317 = [
@@ -76,9 +78,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   selectedPlaceId,
   onSelectPlace,
   onRecommend,
+  currentSubView,
+  onSubViewChange,
 }) => {
   const { filteredStalls, selectedCampus, setSelectedStall, setIsContributeModalOpen } = useApp();
-  const [view, setView] = useState<'canteens' | 'map' | 'stalls'>('canteens');
+  const view = currentSubView;
+  const setView = onSubViewChange;
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'popular'>('popular');
   const [selectedTag, setSelectedTag] = useState('全部');
   const [favorites, setFavorites] = useState<Set<string>>(new Set(['canteen-ziteng']));
