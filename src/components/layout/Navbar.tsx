@@ -1,60 +1,208 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Compass, Sparkles, MessageCircle, UserRound, Search, LogIn, LogOut, ChevronDown, Bookmark, Plus } from 'lucide-react';
+import { Compass, Sparkles, MessageCircle, UserRound, Search, LogIn, LogOut, ChevronDown, Bookmark, Plus, ShieldCheck, MapPin } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: 'explore' | 'ai' | 'reviews' | 'profile';
   setActiveTab: (tab: 'explore' | 'ai' | 'reviews' | 'profile') => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
+  onOpenMap?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, searchQuery, setSearchQuery }) => {
-  const { currentUser, isLoggedIn, openAuthModal, logout, setIsContributeModalOpen, setSelectedStall } = useApp();
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, searchQuery, setSearchQuery, onOpenMap }) => {
+  const { currentUser, isLoggedIn, openAuthModal, logout, setIsContributeModalOpen, setSelectedStall, setIsAdminModalOpen } = useApp();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+
+  const dateStr = new Intl.DateTimeFormat('zh-CN', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  }).format(new Date());
+
   const nav = [
-    { id: 'explore', label: '找吃的', Icon: Compass },
+    { id: 'explore', label: '发现', Icon: Compass },
     { id: 'ai', label: '下一顿', Icon: Sparkles },
     { id: 'reviews', label: '同学评价', Icon: MessageCircle },
     { id: 'profile', label: '我的', Icon: UserRound },
   ] as const;
 
-  const go = (tab: NavbarProps['activeTab']) => { setActiveTab(tab); setSelectedStall(null); };
-  const search = <div className="relative w-full md:max-w-[260px]">
-    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-    <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="搜菜品、食材或窗口" className="w-full pl-9 pr-3 py-2 text-sm bg-[#f4f4f0] border border-transparent rounded-xl outline-none focus:bg-white focus:border-emerald-700/30 transition" />
-  </div>;
+  const tabLabels: Record<string, string> = {
+    explore: '发现',
+    ai: '下一顿 · 推荐',
+    reviews: '同学评价',
+    profile: '个人中心',
+  };
 
-  return <header className="sticky top-0 z-40 bg-[#faf9f6]/95 backdrop-blur border-b border-[#e9e8e2]">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="h-[68px] flex items-center justify-between gap-5">
-        <button onClick={() => go('explore')} className="flex items-center gap-3 shrink-0 text-left">
-          <span className="w-10 h-10 rounded-2xl bg-[#234b39] text-white grid place-items-center text-xl">食</span>
-          <span><span className="block text-[17px] leading-5 font-bold tracking-tight text-[#202521]">吃啥</span><span className="text-[11px] text-slate-500">上师大 · 奉贤校区</span></span>
-        </button>
-        <div className="hidden md:block flex-1 max-w-[260px]">{search}</div>
-        <nav className="hidden lg:flex items-center gap-1">
-          {nav.map(({ id, label, Icon }) => <button key={id} onClick={() => go(id)} className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition ${activeTab === id ? 'bg-[#eaf0eb] text-[#234b39] font-semibold' : 'text-slate-600 hover:bg-white hover:text-slate-900'}`}><Icon className="w-4 h-4" />{label}</button>)}
-        </nav>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setIsContributeModalOpen(true)} className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-[#234b39] hover:bg-[#eaf0eb] transition"><Plus className="w-4 h-4" />分享菜单</button>
-          {isLoggedIn && currentUser ? <div className="relative">
-            <button onClick={() => setIsUserMenuOpen(!isUserMenuOpen)} className="flex items-center gap-2 rounded-full border border-[#e7e7e1] bg-white pl-1.5 pr-3 py-1.5 hover:border-slate-300">
-              <img src={currentUser.avatar} alt="" className="w-7 h-7 rounded-full object-cover" />
-              <span className="hidden sm:block text-sm font-medium text-slate-700">{currentUser.name}</span><ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+  const go = (tab: NavbarProps['activeTab']) => {
+    setActiveTab(tab);
+    setSelectedStall(null);
+  };
+
+  return (
+    <header className="sticky top-0 z-40 bg-[#fbfaf6]/95 backdrop-blur border-b border-[#e7e8df]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="h-[74px] flex items-center justify-between gap-4">
+          {/* Brand & Breadcrumb (4317 Style) */}
+          <div className="flex items-center gap-3 shrink-0">
+            <button onClick={() => go('explore')} className="flex items-center gap-2.5 text-left group">
+              <div className="w-10 h-10 rounded-xl bg-[#f2ead6] flex items-center justify-center border border-[#e5dfd0] shadow-sm">
+                <img src="/assets/bowl.svg" alt="吃啥" className="w-7 h-7 object-contain" />
+              </div>
+              <div>
+                <span className="block text-[19px] leading-5 font-bold tracking-tight text-[#253a32]">吃啥</span>
+                <span className="text-[10px] text-[#78856e]">奉贤校园饮食指南</span>
+              </div>
             </button>
-            {isUserMenuOpen && <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-lg border border-slate-100 p-2 z-50">
-              <div className="px-3 py-2"><p className="text-sm font-semibold">{currentUser.name}</p><p className="text-xs text-slate-500">{currentUser.department || '上师大同学'}</p></div>
-              <button onClick={() => { go('profile'); setIsUserMenuOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 rounded-lg flex gap-2"><Bookmark className="w-4 h-4" />我的收藏与偏好</button>
-              <button onClick={() => { logout(); setIsUserMenuOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 rounded-lg flex gap-2"><LogOut className="w-4 h-4" />退出登录</button>
-            </div>}
-          </div> : <button onClick={() => openAuthModal('login')} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#234b39] text-white text-sm font-medium hover:bg-[#193c2c] transition"><LogIn className="w-4 h-4" /><span>登录</span></button>}
+            <div className="hidden sm:flex items-center gap-2 text-xs text-[#8c9a7d] pl-2 border-l border-[#e7e8df]">
+              <span className="text-[#b1bba5]">/</span>
+              <span className="font-semibold text-[#234d40]">{tabLabels[activeTab]}</span>
+            </div>
+          </div>
+
+          {/* Search Box (4317 Style) */}
+          <div className="hidden md:flex items-center flex-1 max-w-[280px]">
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b9880]" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索食堂、窗口或菜品…"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-[#fffefa] border border-[#e4e6da] rounded-full outline-none focus:border-[#9aa989] focus:ring-2 focus:ring-[#dce5d5]/40 transition text-[#253a32] placeholder:text-[#9aa18f]"
+              />
+            </div>
+          </div>
+
+          {/* Top Navigation Links */}
+          <nav className="hidden lg:flex items-center gap-1.5">
+            {nav.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                onClick={() => go(id)}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs transition ${
+                  activeTab === id
+                    ? 'bg-[#eaf0e5] text-[#234d40] font-bold'
+                    : 'text-[#73806c] hover:bg-white hover:text-[#253a32]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+            {onOpenMap && (
+              <button
+                onClick={onOpenMap}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs text-[#73806c] hover:bg-white hover:text-[#253a32] transition"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                校园地图
+              </button>
+            )}
+          </nav>
+
+          {/* Header Meta: Date + Profile Dropdown */}
+          <div className="flex items-center gap-3">
+            <span className="hidden xl:inline text-xs text-[#87937b]">{dateStr}</span>
+
+            <button
+              onClick={() => setIsContributeModalOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#234d40] hover:bg-[#eaf0e5] transition border border-[#d6deca]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              资料共建
+            </button>
+
+            {isLoggedIn && currentUser ? (
+              <div className="relative">
+                <button
+                  onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                  className="w-9 h-9 rounded-full bg-[#f3dec3] border-2 border-white shadow-sm flex items-center justify-center text-xs font-bold text-[#976c45] hover:ring-2 hover:ring-[#dce5d5]"
+                >
+                  {currentUser.name?.slice(0, 1) || '吃'}
+                </button>
+                {isUserMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-52 bg-[#fffefa] rounded-xl shadow-lg border border-[#e7e8df] p-2 z-50">
+                    <div className="px-3 py-2 border-b border-[#f0f1e8]">
+                      <p className="text-xs font-bold text-[#253a32]">{currentUser.name}</p>
+                      <p className="text-[11px] text-[#8c9a7d]">{currentUser.department || '上师大同学'}</p>
+                    </div>
+                    <button
+                      onClick={() => { go('profile'); setIsUserMenuOpen(false); }}
+                      className="w-full text-left px-3 py-2 text-xs text-[#566b4e] hover:bg-[#eef1e8] rounded-lg flex items-center gap-2 transition"
+                    >
+                      <Bookmark className="w-3.5 h-3.5" />我的收藏与偏好
+                    </button>
+                    <button
+                      onClick={() => { setIsContributeModalOpen(true); setIsUserMenuOpen(false); }}
+                      className="w-full text-left px-3 py-2 text-xs text-[#566b4e] hover:bg-[#eef1e8] rounded-lg flex items-center gap-2 transition"
+                    >
+                      <Plus className="w-3.5 h-3.5" />资料共建 / 投稿
+                    </button>
+                    <button
+                      onClick={() => { setIsAdminModalOpen(true); setIsUserMenuOpen(false); }}
+                      className="w-full text-left px-3 py-2 text-xs text-[#566b4e] hover:bg-[#eef1e8] rounded-lg flex items-center gap-2 transition"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />内容管理 (后台)
+                    </button>
+                    <button
+                      onClick={() => { logout(); setIsUserMenuOpen(false); }}
+                      className="w-full text-left px-3 py-2 text-xs text-[#bd4a2f] hover:bg-[#fee2e2]/40 rounded-lg flex items-center gap-2 transition mt-1 border-t border-[#f0f1e8] pt-2"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />退出登录
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsAdminModalOpen(true)}
+                  className="hidden sm:inline-flex items-center gap-1 text-xs text-[#78856e] hover:text-[#234d40] px-2 py-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  管理
+                </button>
+                <button
+                  onClick={() => openAuthModal('login')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#234d40] text-white text-xs font-semibold hover:bg-[#1a3b31] transition shadow-sm"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>登录 / 注册</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* Mobile Search */}
+        <div className="md:hidden pb-3">
+          <div className="relative w-full">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b9880]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索食堂、窗口或菜品…"
+              className="w-full pl-9 pr-3 py-2 text-xs bg-[#fffefa] border border-[#e4e6da] rounded-full outline-none text-[#253a32]"
+            />
+          </div>
+        </div>
+
+        {/* Mobile Nav */}
+        <nav className="lg:hidden flex items-center justify-around border-t border-[#e7e8df] py-2">
+          {nav.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              onClick={() => go(id)}
+              className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] ${
+                activeTab === id ? 'text-[#234d40] font-bold' : 'text-[#73806c]'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px]" />
+              {label}
+            </button>
+          ))}
+        </nav>
       </div>
-      <div className="md:hidden pb-3">{search}</div>
-      <nav className="lg:hidden flex items-center justify-around border-t border-[#eeede8] py-2">
-        {nav.map(({ id, label, Icon }) => <button key={id} onClick={() => go(id)} className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] ${activeTab === id ? 'text-[#234b39] font-semibold' : 'text-slate-500'}`}><Icon className="w-[18px] h-[18px]" />{label}</button>)}
-      </nav>
-    </div>
-  </header>;
+    </header>
+  );
 };

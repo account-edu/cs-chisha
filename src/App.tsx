@@ -30,7 +30,7 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#faf9f6] text-slate-800">
+    <div className="min-h-screen flex flex-col bg-[#f8f7f2] text-[#253a32]">
       {/* Top Navbar */}
       <Navbar
         activeTab={activeTab}
@@ -40,6 +40,7 @@ const AppContent: React.FC = () => {
         }}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
+        onOpenMap={() => navigateFromLocation('campus')}
       />
 
       {/* University & Campus Progressive Hierarchy Selector */}
