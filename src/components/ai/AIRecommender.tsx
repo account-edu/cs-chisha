@@ -39,6 +39,10 @@ export const AIRecommender: React.FC = () => {
 
   const [activeMode, setActiveMode] = useState<'smart' | 'chat' | 'roulette'>('smart');
 
+  const [aiConsentUserId, setAiConsentUserId] = useState<string | null>(null);
+  const allowAI = !!currentUser && aiConsentUserId === currentUser.id;
+  useEffect(() => { setAiConsentUserId(null); }, [currentUser?.id]);
+
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -60,31 +64,30 @@ export const AIRecommender: React.FC = () => {
   const allDishes = useMemo(() => filteredStalls.flatMap((s) => s.dishes), [filteredStalls]);
 
   useEffect(() => {
-    if (!allDishes.length) return;
+    if (!allDishes.length) { setServiceRecommendations([]); return; }
     let active = true;
     requestRecommendations({
       query: '为我推荐适合下一顿的菜品',
+      campusId: selectedCampus.id,
+      allowAI: allowAI && !!currentUser,
       tasteProfile: currentUser?.tasteProfile,
       diningHistory,
       candidates: allDishes.map(({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName }) => ({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName })),
     }).then((result) => {
       if (!active) return;
       const dishes = result.dishIds.map((id) => allDishes.find((dish) => dish.id === id)).filter((dish): dish is Dish => !!dish);
-      if (dishes.length) setServiceRecommendations(dishes);
+      setServiceRecommendations(dishes);
       setServiceMessage(result.message);
     }).catch(() => {
-      if (active) setServiceMessage('个性化推荐暂时不可用，可以先浏览窗口菜单。');
+      if (active) { setServiceRecommendations([]); setServiceMessage('个性化推荐暂时不可用，可以先浏览窗口菜单。'); }
     });
     return () => { active = false; };
   // Recommendation is requested when this page opens or its user/campus context changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCampus.id, currentUser?.id]);
+  }, [selectedCampus.id, currentUser?.id, currentUser?.tasteProfile, allDishes, allowAI]);
 
   // Derive smart personalized recommendations based on profile & past history:
   // e.g. User taste is "微辣/清淡", past meal was spicy, so recommend soup or mild noodles
-  const primaryRecommendation = serviceRecommendations[0] || allDishes.find((d) => d.id === 'dish-xy-01-01') || allDishes[0];
-  const secondaryRecommendation = serviceRecommendations[1] || allDishes.find((d) => d.id === 'dish-xy-03-01') || allDishes[1];
-  const lightDietRecommendation = serviceRecommendations[2] || allDishes.find((d) => d.id === 'dish-xy-05-01') || allDishes[2];
 
   // Chat query handling
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -105,6 +108,8 @@ export const AIRecommender: React.FC = () => {
     try {
       const result = await requestRecommendations({
         query,
+        campusId: selectedCampus.id,
+        allowAI: allowAI && !!currentUser,
         tasteProfile: currentUser?.tasteProfile,
         diningHistory,
         candidates: allDishes.map(({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName }) => ({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName })),
@@ -131,25 +136,28 @@ export const AIRecommender: React.FC = () => {
   };
 
   // Roulette spin
-  const handleSpinRoulette = () => {
+  const handleSpinRoulette = async () => {
     if (isSpinning) return;
-    setIsSpinning(true);
-    setRouletteResult(null);
-
-    let counter = 0;
-    const interval = setInterval(() => {
-      const randomIdx = Math.floor(Math.random() * allDishes.length);
-      setRouletteResult(allDishes[randomIdx]);
-      counter++;
-      if (counter > 15) {
-        clearInterval(interval);
-        setIsSpinning(false);
-      }
-    }, 100);
+    setIsSpinning(true); setRouletteResult(null);
+    try {
+      const result = await requestRecommendations({
+        query: '随机选择符合条件的一餐', tasteProfile: currentUser?.tasteProfile,
+        diningHistory: [], campusId: selectedCampus.id, allowAI: false,
+        candidates: allDishes,
+      });
+      const allowed = result.dishIds.map(id => allDishes.find(d => d.id === id)).filter((d): d is Dish => !!d);
+      setRouletteResult(allowed.length ? allowed[Math.floor(Math.random() * allowed.length)] : null);
+      setServiceMessage(result.message);
+    } catch { setServiceMessage('随机选餐暂时不可用，请稍后重试。'); }
+    finally { setIsSpinning(false); }
   };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <label className="mb-3 flex items-start gap-2 text-xs text-slate-600">
+        <input type="checkbox" checked={allowAI} onChange={event => setAiConsentUserId(event.target.checked ? currentUser?.id || null : null)} disabled={!currentUser} />
+        本次允许DeepSeek处理选餐描述和候选菜品。不会自动附带账号、偏好档案或就餐记录；未登录或未勾选时使用规则推荐。
+      </label>
       {/* Top Banner */}
       <div className="bg-[#eaf0eb] rounded-[28px] p-6 sm:p-8 text-[#20392b] relative overflow-hidden">
         <div className="absolute -right-12 -top-24 w-72 h-72 rounded-full border-[38px] border-white/40" />
@@ -168,7 +176,7 @@ export const AIRecommender: React.FC = () => {
           </p>
 
           {/* User Profile summary chip */}
-          {currentUser && (
+          {currentUser?.tasteProfile && (
             <div className="mt-4 flex items-center gap-2 flex-wrap text-xs bg-white/70 p-2.5 rounded-xl">
               <span className="text-[#47745a] font-bold">你的偏好：</span>
               <span>{currentUser.tasteProfile.spicyPreference}</span>
@@ -240,119 +248,20 @@ export const AIRecommender: React.FC = () => {
               </div>
             </div>
 
-            {/* Recommendation Card 1: Primary Pick */}
-            <div className="bg-white rounded-3xl p-6 border-2 border-orange-500 shadow-lg relative overflow-hidden">
-              <div className="absolute top-0 right-0 bg-orange-600 text-white text-[11px] font-extrabold px-3 py-1 rounded-bl-xl shadow-xs flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-amber-200" />
-                <span>本日 AI 头牌首选</span>
+            {serviceRecommendations.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600">
+                暂无可推荐菜品。请检查筛选条件，或等待管理员补充菜单及配料信息。
               </div>
-
-              <div className="flex flex-col sm:flex-row gap-5">
-                <div className="w-full sm:w-48 h-44 rounded-2xl overflow-hidden shrink-0 bg-slate-100">
-                  <img
-                    src={primaryRecommendation.imageUrl}
-                    alt={primaryRecommendation.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                <div className="flex-1 flex flex-col justify-between">
-                  <div>
-                    <span className="text-xs font-semibold text-orange-600">
-                      {primaryRecommendation.stallName}
-                    </span>
-                    <h3 className="text-xl font-extrabold text-slate-900 mt-0.5">
-                      {primaryRecommendation.name}
-                    </h3>
-
-                    {/* AI Reasoning Reason */}
-                    <div className="mt-2.5 p-2.5 bg-orange-50/70 border border-orange-100 rounded-xl text-xs text-slate-700 leading-relaxed">
-                      <b className="text-orange-800">💡 推荐理由：</b>
-                      慢火熬煮的鲜藕与大骨汤温润健脾，完全契合你的【微辣】与【养胃】偏好，且价格 ¥
-                      {primaryRecommendation.price} 在你的预算区间（¥10-22）以内。
-                    </div>
-
-                    {/* Ingredients summary */}
-                    <div className="mt-2 flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500">
-                      <span>食材安全：</span>
-                      {primaryRecommendation.ingredients.map((ing) => (
-                        <span key={ing} className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
-                          {ing}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-xl font-extrabold text-orange-600">
-                      ¥{primaryRecommendation.price}
-                    </span>
-
-                    <button
-                      onClick={() => {
-                        const targetStall = stalls.find((s) => s.id === primaryRecommendation.stallId);
-                        if (targetStall) setSelectedStall(targetStall);
-                      }}
-                      className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-md shadow-orange-500/20"
-                    >
-                      <span>前往该档口主页</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {serviceRecommendations.map(dish => (
+                  <DishCard key={dish.id} dish={dish} onSelect={() => {
+                    const stall = stalls.find(item => item.id === dish.stallId);
+                    if (stall) setSelectedStall(stall);
+                  }} />
+                ))}
               </div>
-            </div>
-
-            {/* Recommendation Card 2: Secondary / Quick Alternate */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                  <span>🥈 备选方案 (排队耗时更短 / 快速出餐)</span>
-                </span>
-                <span className="text-xs text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-                  好评率 {secondaryRecommendation.recommendationRate}%
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-5">
-                <div className="w-full sm:w-36 h-32 rounded-2xl overflow-hidden shrink-0 bg-slate-100">
-                  <img
-                    src={secondaryRecommendation.imageUrl}
-                    alt={secondaryRecommendation.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                <div className="flex-1 flex flex-col justify-between">
-                  <div>
-                    <h4 className="text-base font-bold text-slate-900">
-                      {secondaryRecommendation.name}
-                    </h4>
-                    <p className="text-xs text-slate-600 mt-1">
-                      {secondaryRecommendation.stallName} · {secondaryRecommendation.taste}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      金黄焦脆爆汁，满足碳水渴望，搭配老鸭粉丝汤只需 ¥22。
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-base font-bold text-orange-600">
-                      ¥{secondaryRecommendation.price}
-                    </span>
-                    <button
-                      onClick={() => {
-                        const targetStall = stalls.find((s) => s.id === secondaryRecommendation.stallId);
-                        if (targetStall) setSelectedStall(targetStall);
-                      }}
-                      className="text-xs font-semibold text-orange-600 hover:underline"
-                    >
-                      查看档口
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Right Column: Recent Dining History & Bias Tuning */}

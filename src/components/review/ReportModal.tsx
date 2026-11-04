@@ -22,10 +22,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({ review, onClose }) => 
     '其他',
   ];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    reportReview(review.id, reason, description);
-    onClose();
+    if (await reportReview(review.id, reason, description)) onClose();
   };
 
   return (

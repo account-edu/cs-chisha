@@ -7,7 +7,9 @@
     "dev": "node server/dev.js",
     "build": "tsc && vite build",
     "preview": "node server/index.js",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "check:backend": "node --check server/index.js && node --check server/app.js && node --check server/community.js && node --check server/recommendations.js"
   },
   "dependencies": {
     "clsx": "^2.1.1",

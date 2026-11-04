@@ -18,10 +18,11 @@ export interface User {
   university: string;
   campus: string;
   inviteCodeUsed: string;
-  tasteProfile: TasteProfile;
+  tasteProfile: TasteProfile | null;
   favorites: {
     stallIds: string[];
     dishIds: string[];
+    reviewIds?: string[];
   };
 }
 

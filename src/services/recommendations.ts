@@ -3,7 +3,9 @@ import { apiRequest } from './http';
 
 export interface RecommendationRequest {
   query: string;
-  tasteProfile?: TasteProfile;
+  allowAI?: boolean;
+  campusId?: string;
+  tasteProfile?: TasteProfile | null;
   diningHistory: DiningRecord[];
   candidates: Array<Pick<Dish, 'id' | 'name' | 'price' | 'taste' | 'tasteTags' | 'ingredients' | 'imageUrl' | 'stallName'>>;
 }
@@ -11,6 +13,9 @@ export interface RecommendationRequest {
 export interface RecommendationResponse {
   message: string;
   dishIds: string[];
+  mode: 'rules' | 'deepseek';
+  fallbackReason: string | null;
+  availability: 'unverified';
 }
 
 /** Requests recommendations from our server. Model credentials stay server side. */

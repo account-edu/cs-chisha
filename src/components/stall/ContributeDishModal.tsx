@@ -32,27 +32,28 @@ export const ContributeDishModal: React.FC = () => {
 
   if (!isContributeModalOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       openAuthModal('login');
       return;
     }
 
-    const targetStall = stalls.find((s) => s.id === selectedStallId) || stalls[0];
+    const targetStall = stalls.find((s) => s.id === selectedStallId);
+    if (!targetStall) return;
 
     const ingredientsList = ingredientsInput
       .split(/[,，、 ]+/)
       .map((s) => s.trim())
       .filter(Boolean);
 
-    submitDish({
+    const saved = await submitDish({
       stallId: targetStall.id,
       stallName: targetStall.name,
       dishName,
-      price: Number(price) || 12,
+      price: Number(price),
       taste: taste || '家常鲜美',
-      ingredients: ingredientsList.length > 0 ? ingredientsList : ['主料', '特制调味'],
+      ingredients: ingredientsList,
       imageUrl:
         imageUrl ||
         'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80',
@@ -60,6 +61,7 @@ export const ContributeDishModal: React.FC = () => {
       auditNotes: notes,
     });
 
+    if (!saved) return;
     // Reset
     setDishName('');
     setPrice('');

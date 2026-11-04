@@ -106,12 +106,11 @@ export const DishCard: React.FC<DishCardProps> = ({ dish, onSelect, onRecordDini
         <button
           onClick={() => {
             addDiningRecord({
-              date: '2026-10-15 (刚刚)',
+              date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }),
               mealType: 'lunch',
               stallName: dish.stallName,
               dishName: dish.name,
               price: dish.price,
-              rating: 5,
               comment: '在档口打卡记录',
             });
           }}
