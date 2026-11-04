@@ -1,6 +1,8 @@
 # 吃啥 · 奉贤开发上下文
+> 当前入口（2026-11-04）：协作规则见[AGENTS.md](AGENTS.md)，业务边界见[context.md](context.md)，本周任务见[plans/](plans/README.md)。保留本文件兼容已有工具；下方2026-10-26内容是历史基线，PR #1现已合并，PR #2仍为草稿。10-28未提交开发已暂停，本轮仓库规范由独立文档 PR 提交审阅。当前状态以`context.md`和`docs/memory-index.md`为准，不把历史测试外推为新工作树验证。
+
 ## 恢复指令
-先读docs/memory-index.md、docs/persona.md、docs/后端开发与接口.md，再检查Git状态。
+先读AGENTS.md、context.md及docs/memory-index.md；后端契约见[PR #2 的文档差异](https://github.com/account-edu/cs-chisha/pull/2/files)。保留docs/persona.md中的明确偏好，随后检查Git状态。
 ## 当前状态
 - 日期：2026-10-26；PR #1于2026-10-21已合并；已同步负责人master 6c9e02d。
 - 分支：feat/backend-services；主应用server/index.js启动，server/app.js创建独立HTTP实例。
@@ -17,4 +19,4 @@
 - JSON写入及会话限流均为本机单进程方案，不声称生产级治理或SRS全部完成。
 - 不提交.env.local、.data、原型本机记录、截图或私人记忆运行时；不在README放明文凭据。
 ## likely_next_task
-按docs/后端开发与接口.md进行真实菜单核验、浏览器端到端和真实模型联调；生产化再建设数据库、备份、分级权限与完整内容/隐私流程。
+按 PR #2 的后端接口说明进行真实菜单核验、浏览器端到端和真实模型联调；生产化再建设数据库、备份、分级权限与完整内容/隐私流程。
