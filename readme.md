@@ -1,108 +1,128 @@
-# 吃啥
+# 吃啥 · 上海师范大学奉贤校区
 
-面向高校学生的校园餐饮发现、评价与个性化推荐网页。当前试点为上海师范大学奉贤校区，包含紫藤苑、海棠苑、玉兰苑、金桂苑和师大小厨。
+校园餐饮发现、具体菜品选择与饮食交流项目。帮助食客查找食堂和窗口、按预算与口味选餐、记录与分享体验。首期仅奉贤校区，AI推荐必须基于真实可追溯菜单。
 
-当前本地预览以 PR #1 的界面为基础：保留发现页、校园食堂卡片、笔记、收藏、资料共建与调研来源；加入校园地图、海棠苑和师大小厨地图标记、地点楼层/窗口/菜单查看，以及管理员后台。未录入的窗口不会用虚构店名填充。
+> 2026-11-04状态：本轮整理仓库目录与文档；软件功能开发暂停。上游和个人fork的master为`6c9e02d`；本地后端基线`5e7c2b1`在草稿PR #2中，尚未合并。另有2026-10-28未提交的菜单导入、来源核验及桌面依赖探索，未完整验收。下文单独标注 PR #2 的后端能力。
+
+## 先阅读
+
+| 入口 | 内容 |
+|---|---|
+| [context.md](context.md) | 项目全局业务边界、数据与AI约束、当前事实状态 |
+| [AGENTS.md](AGENTS.md) | AI与开发协作规范 |
+| [CLAUDE.md](CLAUDE.md) | 已有工具兼容入口及历史上下文 |
+| [spec/](spec/README.md) | SRS、可行性报告与验收条件 |
+| [adr/](adr/README.md) | 架构决策索引 |
+| [plans/](plans/README.md) | 本周任务、状态与阻塞 |
+| [docs/](docs/README.md) | 调研、后端接口、操作和历史验证 |
+| [docs/spike/](docs/spike/README.md) | 技术探索及参考原型 |
+
+## 仓库结构
+
+```text
+cs-chisha/
+├── context.md                 项目全局业务边界
+├── AGENTS.md                  AI与开发协作规范
+├── CLAUDE.md                  既有工具兼容入口、历史上下文
+├── spec/                      需求与验收入口，引用已有SRS
+├── adr/                       架构决策入口，保留历史正文原位
+├── plans/                     任务拆解与交付计划
+├── src/                       React/TypeScript客户端
+├── server/                    Node HTTP后端
+├── public/                    主应用静态资源、校园地图
+├── prototypes/fengxian-local/  参考原型、4317整合预览及原型测试
+├── docs/
+│   ├── spike/                 技术探索记录
+│   ├── decisions/             已有历史决策正文
+│   ├── templates/             已有决策模板
+│   └── …                     SRS、调研、接口和版本记录
+├── package.json
+└── readme.md                  本说明，沿用已有文件大小写
+```
+
+参考原型的 `data/`、`scripts/` 和 `tests/` 保留原路径。本机生成的`dist/`、`node_modules/`、`.data/`和`artifacts/`不属于课程要求的新目录，按Git忽略规则管理。不为满足目录形式迁移主应用、后端或原型代码。
 
 ## 本地运行
 
-需要 Node.js 22 或更新版本。此整合预览需要在两个终端启动：根目录服务提供管理员登录与窗口数据 API，PR 原型提供网页界面。
+工程目录为`D:\codex_work\cs-chisha`，使用Node.js 22或更新版本。下面的命令适用于上游 master。
 
-```bash
-npm install
-npm run dev
+### 配置与依赖
+
+```powershell
+Set-Location D:\codex_work\cs-chisha
+npm ci
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
 
-然后在第二个终端进入 `prototypes/fengxian-local`：
+在本机`.env.local`配置`ADMIN_USERNAME`、`ADMIN_PASSWORD`。PR #2 增加了 DeepSeek 可选配置，包括 `DEEPSEEK_API_KEY` 和 `DEEPSEEK_MODEL`。缺少密钥时使用规则筛选。密钥保存在本机配置中。
 
-```bash
+### 主应用：网页和API统一入口
+
+```powershell
+npm run build
 npm start
 ```
 
-打开 `http://127.0.0.1:4317` 查看 PR 风格整合预览。不要用 `http://localhost:5174` 作为这次预览入口；5174 是 React/master 界面。
+默认访问`http://127.0.0.1:8787/`；同一个Node服务提供构建后的React页面与API。修改代码后需重新构建。启动脚本可读取`HOST`、`API_PORT`或`PORT`，以终端打印的实际地址为准。
 
-管理员账号配置在项目根目录 `.env.local`，由 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD` 提供。该文件已加入 Git 忽略。生产预览：
+需要热更新开发时使用：
 
-```bash
-npm run build
-npm run preview
+```powershell
+npm run dev
 ```
 
-根目录 `npm run dev` 的 React 页面在 `http://localhost:5174`，API 在 `http://127.0.0.1:8787`。主应用用户、邀请码、管理员录入的窗口菜单及地图关联保存在 `.data/chisha.json`；PR 界面通过本机同源代理调用这些管理接口。备份 `.data/` 可保存本机录入数据与上传图片。
+此命令同时启动Node API和Vite。API默认`8787`，Vite配置从`5173`开始，若端口占用可能顺延；打开终端实际显示的Vite URL。当前Vite代理固定指向`127.0.0.1:8787`，改API端口时要一并处理代理配置。
 
-## 账号与权限
+### 4317参考预览
 
-- 管理员使用 `.env.local` 中配置的账号密码登录。只有登录后才能打开内容管理。
-- 管理员可以生成一次性邀请码，并在“内容管理”中录入窗口、照片与菜单；已录入的窗口可添加菜品或删除。
-- 普通用户使用邀请码注册，创建密码后用学号登录。当前只开放学生身份；老师身份可后续增加。
-- 服务端用 HttpOnly 会话 Cookie 管理登录状态；每个管理员写接口都会重新校验管理员权限。
-- 密码使用随机盐和 scrypt 哈希保存。不要将 `.env.local` 或 `.data/` 上传到代码仓库。
+先启动根目录API，再在另一个终端运行：
 
-### 本机内测账号
+```powershell
+npm --prefix prototypes/fengxian-local start
+```
 
-以下账号仅用于本机内测，部署到服务器前必须替换管理员密码并清理测试账号与邀请码。测试用户使用的收藏保存在当前浏览器的本地存储中，按学号隔离；退出后收藏入口需要重新登录。
+访问`http://127.0.0.1:4317/`。该入口主要提供目录、地图、笔记、资料共建与管理，通过`/master-api/`代理调用主服务；社区、个人数据及完整推荐交互以根React界面为主。目录收藏与部分记录仍有原型本机存储边界，详见[开发说明](DEVELOPMENT.md)。
 
-| 类型 | 登录名 / 学号 | 密码或邀请码 | 状态 |
-| --- | --- | --- | --- |
-| 管理员 | `admin` | `uOrfE3zMSJzA2XBdpvO0aQ_qMezL4eTb` | 密码来自当前本机 `.env.local` |
-| 普通学生 | `TEST2026` | `ChishaStudent-2026!` | 内测账号，可登录 |
-| 邀请码 | — | `SHNU26-DEMO-80C9E9` | 已用于创建内测学生账号 |
-| 邀请码 | — | `SHNU26-DEMO-B6B3DE` | 尚未使用，可用于注册 |
+## 功能与数据现状
 
-其他已知的演示资料不是可登录凭据：源码里的 `230121****` 是遮蔽过的静态用户样例；`SHNU26-FX-409A`、`SHNU26-FX-91BC` 只存在于旧版前端 mock 数据，不是后端有效邀请码。
+- 目录和地图覆盖紫藤苑、海棠苑、玉兰苑、金桂苑及师大小厨；窗口和具体菜品由后台维护，未录入时不虚构补齐。
+- 本地PR #2代码包含学生邀请码注册、独立管理员会话、评价/回复/投票、举报与投稿审核、本人偏好/收藏/饮食历史及可选DeepSeek候选排序。
+- 在 PR #2 的实现中，AI 默认关闭。学生需登录并勾选本次授权；服务端只发送描述及合格候选，客户端菜名和价格不作为可信依据。规则筛选与模型排序应明确区分。
+- 真实菜单、配料、当前供应和真实模型联调仍需完成。用户提供的美团店铺分享链接尚未成功获取商品列表；官方商品查询需要商家绑定与授权，不能称为已接入。
+- 菜单导入、来源有效期、OCR和桌面打包处于暂停的本地开发阶段；其存在不代表功能已验收。后续安排见[本周计划](plans/2026-11-04-deliverables.md)。
 
-## 地图与窗口数据
+管理员在“内容管理／食堂与窗口”选择地点和楼层，维护窗口、菜单与照片，并生成一次性邀请码。学生通过邀请码注册，使用自己设置的密码登录。管理员和学生使用不同HttpOnly Cookie；重启服务需重新登录，不会因此清空持久账号。
 
-项目使用主目录的 `mmexport1746619778677.png` 地图，网页副本在 `public/maps/fengxian-campus.png`。地图位置坐标保存在 `src/mock/maps.json`，按图片宽高换算为百分比：海棠苑 `(8.8, 65.4)`、紫藤苑 `(25.6, 26.2)`、金桂苑 `(41.2, 12.9)`、玉兰苑 `(50.9, 32.5)`；师大小厨 `(25.0, 15.5)`，位于45号楼与大学生活动中心之间。海棠苑坐标按地图西南区域暂作标注；后勤官网介绍海棠苑位于学校西南侧。地图卡片进入楼层后可继续浏览窗口与菜单，具体数据由管理员维护。地点数据按校区组织，后续可扩展到其他学校和校区。
+主数据保存在`.data/chisha.json`，上传图片在`.data/uploads/`；原型本机数据另在`prototypes/fengxian-local/data/local/`，目录收藏等可能保存在浏览器。备份和版本切换前应停止写入并保存相应数据，不删除JSON来重建菜单。暂停中的改动涉及数据版本，恢复前需核实兼容，不能直接假设可回退。
 
-三处食堂的两层信息参考[上海师大后勤服务中心](https://houqin.shnu.edu.cn/fxys/list.htm)。楼层页目前只显示窗口清单，没有预设走廊、店铺方位或楼层结构。等拿到楼层结构示意图，再按图添加布局和文字。
+当前JSON写入、会话与限流适用于本机单进程内测；生产数据库、完整权限分级、媒体审核、隐私导出和备份恢复仍需建设。项目不提供通用账号、有效邀请码、支付或配送执行能力。
 
-### 从后台录入
+## 地图与来源
 
-1. 用管理员账号登录，打开“食堂与窗口”。
-2. 选择海棠苑、紫藤苑、金桂苑、玉兰苑或师大小厨，再选楼层或店铺区域。
-3. 填写窗口名称、窗口位置、人均价格、营业时间、风味标签、简介；可同时录入一道菜。保存后，在该窗口条目上点“添加菜品”继续录入其他菜单项。
-4. 店铺、菜单和菜品照片可以直接从后台选择上传（JPG、PNG、WEBP、GIF，单张最大 8 MB），也可以填入已有图片路径或 URL。上传文件保存在 `.data/uploads/`。
-5. 保存后窗口会加入所选地点和楼层，并显示在窗口列表与地图楼层页。
+地图原图为`mmexport1746619778677.png`，网页副本为`public/maps/fengxian-campus.png`，配置为`src/mock/maps.json`。坐标是图片百分比，不是实测地理坐标；海棠苑及具体窗口布局仍需核对。已有数据加载后不覆盖管理员编辑的地点和窗口。
 
-### 直接维护种子数据
+目录证据见[奉贤食堂调研](docs/奉贤食堂调研.md)，采集模板在[field-survey-template.csv](prototypes/fengxian-local/data/field-survey-template.csv)。历史通知、目录类别、当前菜单与实时供应分开记录。具体菜名、规格和价格必须有明确来源；不从名称推断热量、过敏原或营养结论。
 
-地图默认配置在 `src/mock/maps.json`。每个 `places` 项含 `id`、`areaId`、`kind`、地图 `x/y` 和 `floors`；窗口只用 `stallId` 关联到所属楼层，不预设窗口坐标或走廊结构。位置和菜单建议使用后台表单录入；项目从首次运行开始会把地图种子复制到 `.data/chisha.json`，已有数据时更改种子不会覆盖数据库。
+## 验证
 
-窗口对象使用 `src/types/index.ts` 中的 `Stall` 类型，菜品使用 `Dish` 类型。数据保存在 `.data/chisha.json`，不要手动删除这个文件，否则会丢失已录入账号、邀请码和菜单。
+功能开发恢复后按影响范围执行：
 
-## API 与服务端
+```powershell
+npm run build
+npm --prefix prototypes/fengxian-local run check
+npm --prefix prototypes/fengxian-local test
+```
 
-开发时 Vite 将 `/api` 转发到本地 Node 服务；生产环境由同一服务提供静态网页和 API。
+根目录的 `tests/`、`npm test` 和 `npm run check:backend` 随 PR #2 提交。上游现有原型测试位于 `prototypes/fengxian-local/tests/`。2026-10-26基线曾通过10项后端测试、9项原型测试及主应用构建；模型测试使用模拟响应。2026-10-28本地工作树有一次构建成功记录，但未完成新功能回归。本轮纯文档整理仅检查结构、链接、差异和业务文件保持情况，详见[验收口径](spec/acceptance.md)。
 
-| 方法 | 路径 | 用途 |
-| --- | --- | --- |
-| `POST` | `/api/auth/register` | 邀请码注册学生账号 |
-| `POST` | `/api/auth/login` | 学号密码登录 |
-| `GET` | `/api/auth/session` | 恢复用户登录状态 |
-| `GET` | `/api/campuses/:campusId/map` | 地图标记、地点楼层与窗口关联 |
-| `GET` | `/api/campuses/:campusId/stalls` | 校区窗口与菜品 |
-| `GET/POST` | `/api/admin/invites` | 管理邀请码 |
-| `GET/POST` | `/api/admin/stalls` | 管理窗口与菜单 |
-| `DELETE` | `/api/admin/stalls/:id` | 删除窗口资料 |
-| `GET/POST` | `/api/admin/login` 等 | 管理员会话登录和退出 |
-| （预留） | `/api/recommendations` | 后续接入服务器端 DeepSeek 推荐服务 |
+## 协作与项目看板
 
-DeepSeek API Key 只放服务器环境变量 `DEEPSEEK_API_KEY`，由服务器请求模型，不能使用 `VITE_` 前缀或放进浏览器代码。评价、点赞点踩、举报审核、用户偏好云端同步等服务仍需逐步接入。
+- 日常工作仓库：[zhutao-coding/cs-chisha](https://github.com/zhutao-coding/cs-chisha)。
+- 上游集成仓库：[account-edu/cs-chisha](https://github.com/account-edu/cs-chisha)。
+- [PR #1](https://github.com/account-edu/cs-chisha/pull/1)已合并；[PR #2](https://github.com/account-edu/cs-chisha/pull/2)为待合并草稿，状态核对日期2026-11-04。
+- [Projects设置与任务流转指南](docs/github-projects-guide.md)：本轮未创建线上看板。实际URL建立后补入，不用示例链接冒充交付。
+- 仓库规范由独立文档 PR 提交审阅，基于上游 master。
 
-学校的[校园地图系统](https://ditu.shnu.edu.cn)提供三维仿真和实景信息，但目前校外访问受限；本项目先使用可核对的平面图交互，取得可用公开地图接口或建筑模型后再评估 3D 接入。
+## 技术与文档
 
-## 技术栈
-
-- React 18、TypeScript、Vite
-- Tailwind CSS、lucide-react
-- Node.js 内置 HTTP 服务和本地 JSON 数据文件
-
-
-## 项目调研、需求及实现说明
-
-- [可行性研究报告](docs/可行性研究报告.md)
-- [软件需求规格说明书（SRS）](docs/软件需求规格说明书_SRS.md)
-- [奉贤食堂调研与采集依据](docs/奉贤食堂调研.md)
-- [PR 风格本机预览说明](DEVELOPMENT.md)，整合界面源码位于 `prototypes/fengxian-local`，主应用服务在根目录提供管理 API。
-- [本次成果整合说明](docs/成果整合说明.md)：版本基线、两套目录数据的差异及后续对接边界。
+React 18、TypeScript、Vite、Tailwind CSS、lucide-react；Node.js内置HTTP服务和JSON持久化。2026-10-26 的后端增量接口说明见[PR #2 文件差异](https://github.com/account-edu/cs-chisha/pull/2/files)。需求、架构、计划和探索分别从`spec/`、`adr/`、`plans/`及`docs/spike/`进入。
