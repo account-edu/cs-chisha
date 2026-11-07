@@ -2,6 +2,7 @@
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| M01模块Spec | 2026-11-07 | Issue #10：新增spec/module-01-catalog.md及spec/README.md入口；错误码、reasonCode、checkedAt、sourceType、供应状态与M03 Spec对齐；已推送分支WYmeiyoumama69/issue10（a85d8ce、16d992e），待开PR及M02字段、M03 catalog_empty映射、Issue #9 mvp1-scope.md审阅；纯文档，未运行业务测试，应用版本未变 |
 | 仓库规范与文档 | 2026-11-04 | 补齐业务边界、AI规则、需求/决策/计划/探针入口，更新README与Projects指南；结构/相对链接/空白检查及13项业务文件哈希保持检查通过；文档经授权独立提交上游审阅 |
 | 后端增量 | 2026-10-26 | 同步6c9e02d；补齐社区/个人数据/投稿举报审核与可选DeepSeek接口；10项新测试、9项原型回归及主应用构建通过；仍为本机内测 |
 | 上游整合 | 2026-10-19 | 保留528cdf1主应用，原型移入prototypes/fengxian-local；新增整合说明；主应用构建和原型9项测试通过 |
