@@ -11,6 +11,7 @@
 | [MVP1 最小范围](mvp1-scope.md) | 奉贤校区本轮演示与验收边界 |
 | [MVP1 选餐交接契约](mvp1-recommendation-contract.md) | 三个模块共用的字段和状态 |
 | [M02 候选菜品筛选](module-02-recommend.md) | 预算、餐次、忌口及证据筛选规则 |
+| [M03 选餐结果与空状态](module-03-result.md) | 匹配、空结果和失败展示 |
 | [M01 餐品查询与条件输入](module-01-catalog.md) | Issue #10 的模块 Spec；查询目录、条件校验及 M02/M03 交接契约 |
 | [后端接口（PR #2）](https://github.com/account-edu/cs-chisha/pull/2/files) | 2026-10-26后端增量的契约与历史验证，尚在PR #2 |
 | [原型实施与验收](../docs/实施与验收.md) | 仅适用于参考原型，不外推为主应用验收 |
