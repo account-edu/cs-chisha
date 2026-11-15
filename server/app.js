@@ -9,24 +9,30 @@ import { communityRoute } from './community.js';
 import { createRecommender } from './recommendations.js';
 import { profile as cleanProfile, price as cleanPrice } from './validation.js';
 
-const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const defaultRoot = import.meta.url ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..') : '/';
 
-export async function createApplication({ root = defaultRoot, dataDir, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export async function createApplication({ root = defaultRoot, dataDir, env = process.env, fetchImpl = globalThis.fetch, storage, sessionStore = new Map(), publicRequest = false } = {}) {
 const projectRoot = root;
 const storeDir = path.resolve(dataDir || env.CHISHA_DATA_DIR || path.join(projectRoot, '.data'));
 const storeFile = path.join(storeDir, 'chisha.json');
 const mapsSeedFile = path.join(projectRoot, 'src', 'mock', 'maps.json');
 const sessionCookie = 'chisha_session';
 const sessionMaxAge = 60 * 60 * 24 * 14;
-const sessions = new Map();
+const sessions = sessionStore;
 const loginAttempts = new Map();
 const adminAccounts = [
   [env.ADMIN_USERNAME, env.ADMIN_PASSWORD],
   [env.ADMIN_SECONDARY_USERNAME, env.ADMIN_SECONDARY_PASSWORD],
 ].filter(([username, password]) => username && password);
 
-let store = await loadStore(storeFile, mapsSeedFile);
-async function saveStore(nextStore) { await persistStore(storeFile, nextStore); }
+let store = storage ? await storage.load() : await loadStore(storeFile, mapsSeedFile);
+async function saveStore(nextStore) {
+  if (storage) await storage.save(nextStore);
+  else await persistStore(storeFile, nextStore);
+}
+function clientAddress(request) {
+  return publicRequest ? request.headers['x-chisha-client-ip'] || 'cloud' : request.socket.remoteAddress;
+}
 const recommend = createRecommender({ env, fetchImpl });
 let mutationQueue = Promise.resolve();
 
@@ -56,11 +62,11 @@ function cookies(request) {
   }).filter(([key]) => key));
 }
 
-function currentSession(request, role = 'user') {
+async function currentSession(request, role = 'user') {
   const token = cookies(request)[role === 'admin' ? 'chisha_admin_session' : sessionCookie];
-  const session = token && sessions.get(token);
-  if (!session || session.expiresAt < Date.now()) {
-    if (token) sessions.delete(token);
+  const session = token && /^[\w-]{43}$/.test(token) && await sessions.get(token);
+  if (!session || session.role !== role || session.expiresAt < Date.now()) {
+    if (session?.expiresAt < Date.now()) await sessions.delete(token);
     return null;
   }
   return session;
@@ -100,7 +106,7 @@ function constantTimeTextEqual(value, expected) {
 }
 
 function isRateLimited(request, key) {
-  const address = request.socket.remoteAddress || 'local';
+  const address = clientAddress(request) || 'local';
   const id = `${address}:${key}`;
   const now = Date.now();
   const prior = loginAttempts.get(id) || { count: 0, since: now };
@@ -109,21 +115,21 @@ function isRateLimited(request, key) {
 }
 
 function recordFailedLogin(request, key) {
-  const id = `${request.socket.remoteAddress || 'local'}:${key}`;
+  const id = `${clientAddress(request) || 'local'}:${key}`;
   const now = Date.now();
   const prior = loginAttempts.get(id) || { count: 0, since: now };
   if (now - prior.since > 15 * 60 * 1000) loginAttempts.set(id, { count: 1, since: now });
   else loginAttempts.set(id, { ...prior, count: prior.count + 1 });
 }
 
-function setSession(response, role, userId = undefined) {
+async function setSession(response, role, userId = undefined) {
   const token = randomBytes(32).toString('base64url');
-  sessions.set(token, { role, userId, expiresAt: Date.now() + sessionMaxAge * 1000 });
+  await sessions.set(token, { role, userId, expiresAt: Date.now() + sessionMaxAge * 1000 });
   response.setHeader('Set-Cookie', cookieHeader(token, role));
 }
 
-function requireAdmin(request, response) {
-  if (currentSession(request, 'admin')?.role === 'admin') return true;
+function requireAdmin(session, response) {
+  if (session?.role === 'admin') return true;
   json(response, 401, { message: '请先以管理员身份登录。' });
   return false;
 }
@@ -184,12 +190,12 @@ async function handle(request, response) {
   const url = new URL(request.url, 'http://localhost');
   const method = request.method || 'GET';
   const pathName = decodeURIComponent(url.pathname);
-  const session = currentSession(request, pathName.startsWith('/api/admin/') ? 'admin' : 'user');
+  const session = await currentSession(request, pathName.startsWith('/api/admin/') ? 'admin' : 'user');
 
   if (method === 'GET' && pathName === '/api/health') return json(response, 200, { ok: true, campus: 'shnu-fengxian', storeVersion: 2 });
   if (method === 'POST' && pathName === '/api/recommendations') {
     const input = await bodyJson(request);
-    return json(response, 200, await recommend(input, () => store, session, request.socket.remoteAddress));
+    return json(response, 200, await recommend(input, () => store, session, clientAddress(request)));
   }
   if (/^\/api\/(?:me(?:\/|$)|reviews(?:\/|$)|reports$|submissions$|admin\/(?:reports|submissions)(?:\/|$))/.test(pathName)) {
     const input = ['POST', 'PUT', 'PATCH'].includes(method) ? await bodyJson(request) : {};
@@ -213,7 +219,7 @@ async function handle(request, response) {
       recordFailedLogin(request, identity);
       return json(response, 401, { message: '学号或密码不正确。' });
     }
-    setSession(response, 'user', user.id);
+    await setSession(response, 'user', user.id);
     return json(response, 200, { authenticated: true, user: publicUser(user) });
   }
   if (method === 'POST' && pathName === '/api/auth/register') {
@@ -248,12 +254,12 @@ async function handle(request, response) {
     invite.isUsed = true;
     store.users.push(user);
     await saveStore(store);
-    setSession(response, 'user', user.id);
+    await setSession(response, 'user', user.id);
     return json(response, 201, { authenticated: true, user: publicUser(user) });
   }
   if (method === 'POST' && pathName === '/api/auth/logout') {
     const token = cookies(request)[sessionCookie];
-    if (token) sessions.delete(token);
+    if (token && session) await sessions.delete(token);
     return json(response, 200, { ok: true }, { 'Set-Cookie': clearCookieHeader() });
   }
   if (method === 'GET' && pathName === '/api/admin/session') {
@@ -271,12 +277,12 @@ async function handle(request, response) {
       recordFailedLogin(request, 'admin');
       return json(response, 401, { message: '账号或密码不正确。' });
     }
-    setSession(response, 'admin', account[0]);
+    await setSession(response, 'admin', account[0]);
     return json(response, 200, { authenticated: true, username: account[0] });
   }
   if (method === 'POST' && pathName === '/api/admin/logout') {
     const token = cookies(request)['chisha_admin_session'];
-    if (token) sessions.delete(token);
+    if (token && session) await sessions.delete(token);
     return json(response, 200, { ok: true }, { 'Set-Cookie': clearCookieHeader('admin') });
   }
 
@@ -293,11 +299,11 @@ async function handle(request, response) {
   }
 
   if (method === 'GET' && pathName === '/api/admin/invites') {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     return json(response, 200, store.invites);
   }
   if (method === 'POST' && pathName === '/api/admin/invites') {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     const input = await bodyJson(request);
     const count = Math.max(1, Math.min(100, Math.floor(Number(input.count) || 1)));
     const prefix = requiredText(input.prefix || 'SHNU26', '邀请码前缀', 32).toUpperCase().replace(/[^A-Z0-9-]/g, '');
@@ -313,11 +319,11 @@ async function handle(request, response) {
   }
 
   if (method === 'GET' && pathName === '/api/admin/stalls') {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     return json(response, 200, store.stalls.filter((item) => item.campusId === 'shnu-fengxian'));
   }
   if (method === 'POST' && pathName === '/api/admin/stalls') {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     const input = await bodyJson(request);
     const campusId = 'shnu-fengxian';
     const map = store.maps[campusId];
@@ -333,7 +339,7 @@ async function handle(request, response) {
   }
   const addDishMatch = pathName.match(/^\/api\/admin\/stalls\/([^/]+)\/dishes$/);
   if (method === 'POST' && addDishMatch) {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     const stall = store.stalls.find((item) => item.id === addDishMatch[1]);
     if (!stall) return json(response, 404, { message: '找不到这个窗口。' });
     const input = await bodyJson(request);
@@ -358,7 +364,7 @@ async function handle(request, response) {
   }
   const deleteStallMatch = pathName.match(/^\/api\/admin\/stalls\/([^/]+)$/);
   if (method === 'DELETE' && deleteStallMatch) {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     const id = deleteStallMatch[1];
     store.stalls = store.stalls.filter((item) => item.id !== id);
     for (const map of Object.values(store.maps)) for (const place of map.places) for (const floor of place.floors) floor.windows = floor.windows.filter((item) => item.stallId !== id);
@@ -366,14 +372,14 @@ async function handle(request, response) {
     return json(response, 200, { ok: true });
   }
   if (method === 'GET' && pathName === '/api/admin/maps/shnu-fengxian') {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     return json(response, 200, store.maps['shnu-fengxian']);
   }
   const uploadedImageMatch = pathName.match(/^\/api\/uploads\/([a-f0-9-]+\.(?:png|jpg|webp|gif))$/i);
   if (method === 'GET' && uploadedImageMatch) {
     try {
       const imagePath = path.join(storeDir, 'uploads', uploadedImageMatch[1]);
-      const bytes = await readFile(imagePath);
+      const bytes = storage ? await storage.readImage(uploadedImageMatch[1]) : await readFile(imagePath);
       const extension = path.extname(imagePath).toLowerCase();
       const contentType = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' }[extension];
       response.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=86400' });
@@ -382,7 +388,7 @@ async function handle(request, response) {
     return;
   }
   if (method === 'POST' && pathName === '/api/admin/uploads') {
-    if (!requireAdmin(request, response)) return;
+    if (!requireAdmin(session, response)) return;
     const input = await bodyJson(request);
     const match = typeof input.dataUrl === 'string' && input.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([a-zA-Z0-9+/=]+)$/);
     if (!match) return json(response, 400, { message: '只支持 PNG、JPG、WEBP 或 GIF 图片。' });
@@ -396,8 +402,11 @@ async function handle(request, response) {
     const extension = isPng ? 'png' : isJpeg ? 'jpg' : isWebp ? 'webp' : 'gif';
     const fileName = `${randomUUID()}.${extension}`;
     const uploadDir = path.join(storeDir, 'uploads');
-    await mkdir(uploadDir, { recursive: true });
-    await writeFile(path.join(uploadDir, fileName), bytes, { flag: 'wx' });
+    if (storage) await storage.writeImage(fileName, bytes);
+    else {
+      await mkdir(uploadDir, { recursive: true });
+      await writeFile(path.join(uploadDir, fileName), bytes, { flag: 'wx' });
+    }
     return json(response, 201, { url: `/api/uploads/${fileName}` });
   }
 
@@ -427,6 +436,7 @@ async function serveStatic(urlPath, response) {
 
 function checkOrigin(request) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
+  if (publicRequest) return; // The Worker verifies the origin before forwarding.
   const defaults = ['http://127.0.0.1:4317', 'http://localhost:4317', 'http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5174', 'http://localhost:5174'];
   const allowed = new Set([...defaults, 'http://' + request.headers.host, ...(env.CHISHA_ALLOWED_ORIGINS || '').split(',').filter(Boolean)]);
   if ((request.headers.origin && !allowed.has(request.headers.origin)) || request.headers['sec-fetch-site'] === 'cross-site') {

@@ -1,0 +1,18 @@
+{
+  "name": "chisha-campus-food",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "CHISHA_BACKEND", "class_name": "ChishaBackend" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChishaBackend"] }]
+}

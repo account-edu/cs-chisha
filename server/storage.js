@@ -3,12 +3,20 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 export async function loadStore(file, seedFile) {
+  const seeds = JSON.parse(await readFile(seedFile, 'utf8'));
   let data;
   try {
     data = JSON.parse(await readFile(file, 'utf8'));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    data = { version: 1, maps: JSON.parse(await readFile(seedFile, 'utf8')), stalls: [], users: [], invites: [] };
+    return normalizeStore(undefined, seeds);
+  }
+  return normalizeStore(data, seeds);
+}
+
+export function normalizeStore(data, seeds) {
+  if (data === undefined) {
+    data = { version: 1, maps: structuredClone(seeds), stalls: [], users: [], invites: [] };
   }
   if (!data || typeof data !== 'object' || !data.maps || typeof data.maps !== 'object') throw new Error('数据文件格式无效，未覆盖原文件');
   for (const key of ['stalls', 'users', 'invites']) if (!Array.isArray(data[key])) throw new Error('数据文件缺少必要集合，未覆盖原文件');
@@ -18,7 +26,6 @@ export async function loadStore(file, seedFile) {
     if (!Array.isArray(data[key])) throw new Error('数据集合格式无效：' + key);
   }
   // Only append missing places: preserve administrator edits and all existing windows.
-  const seeds = JSON.parse(await readFile(seedFile, 'utf8'));
   const seed = seeds['shnu-fengxian'];
   const map = data.maps['shnu-fengxian'];
   if (map && seed) for (const place of seed.places) {
