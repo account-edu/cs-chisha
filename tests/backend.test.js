@@ -63,6 +63,28 @@ async function fixture(t) {
   return { ...app, dataDir, admin, a, b, guest, stall, reviewInput };
 }
 
+test('optional second admin has an independent credential pair and session identity', async t => {
+  const second = { username: 'second-test-admin', password: 'test-only-second-secret' };
+  const { client } = await listen(t, {
+    dataDir: await temporary(t),
+    env: { ...env, ADMIN_SECONDARY_USERNAME: second.username, ADMIN_SECONDARY_PASSWORD: second.password },
+  });
+  const firstClient = client();
+  const secondClient = client();
+
+  const invalid = await secondClient('/api/admin/login', 'POST', { username: second.username, password: env.ADMIN_PASSWORD });
+  assert.equal(invalid.status, 401);
+  assert.equal((await secondClient('/api/admin/stalls')).status, 401);
+
+  assert.equal((await firstClient('/api/admin/login', 'POST', { username: env.ADMIN_USERNAME, password: env.ADMIN_PASSWORD })).status, 200);
+  const login = await secondClient('/api/admin/login', 'POST', second);
+  assert.equal(login.status, 200);
+  assert.equal(login.body.username, second.username);
+  assert.equal((await firstClient('/api/admin/session')).body.username, env.ADMIN_USERNAME);
+  assert.equal((await secondClient('/api/admin/session')).body.username, second.username);
+  assert.equal((await secondClient('/api/admin/stalls')).status, 200);
+});
+
 test('existing authentication, separate admin/user cookies, one-use invitations and concurrent writes', async t => {
   const f = await fixture(t);
   const mixed = f.client();

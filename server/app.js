@@ -20,6 +20,10 @@ const sessionCookie = 'chisha_session';
 const sessionMaxAge = 60 * 60 * 24 * 14;
 const sessions = new Map();
 const loginAttempts = new Map();
+const adminAccounts = [
+  [env.ADMIN_USERNAME, env.ADMIN_PASSWORD],
+  [env.ADMIN_SECONDARY_USERNAME, env.ADMIN_SECONDARY_PASSWORD],
+].filter(([username, password]) => username && password);
 
 let store = await loadStore(storeFile, mapsSeedFile);
 async function saveStore(nextStore) { await persistStore(storeFile, nextStore); }
@@ -253,18 +257,22 @@ async function handle(request, response) {
     return json(response, 200, { ok: true }, { 'Set-Cookie': clearCookieHeader() });
   }
   if (method === 'GET' && pathName === '/api/admin/session') {
-    return json(response, 200, { authenticated: session?.role === 'admin', username: session?.role === 'admin' ? env.ADMIN_USERNAME : undefined });
+    return json(response, 200, { authenticated: session?.role === 'admin', username: session?.role === 'admin' ? session.userId : undefined });
   }
   if (method === 'POST' && pathName === '/api/admin/login') {
     const input = await bodyJson(request);
-    if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD) return json(response, 503, { message: '管理员账号尚未配置，请在项目根目录 .env.local 设置 ADMIN_USERNAME 和 ADMIN_PASSWORD。' });
+    if (adminAccounts.length === 0) return json(response, 503, { message: '管理员账号尚未配置，请在项目根目录 .env.local 设置 ADMIN_USERNAME 和 ADMIN_PASSWORD。' });
     if (isRateLimited(request, 'admin')) return json(response, 429, { message: '登录尝试次数过多，请 15 分钟后再试。' });
-    if (!constantTimeTextEqual(input.username, env.ADMIN_USERNAME) || !constantTimeTextEqual(input.password, env.ADMIN_PASSWORD)) {
+    const account = typeof input.username === 'string' && typeof input.password === 'string'
+      ? adminAccounts.find(([username, password]) =>
+          constantTimeTextEqual(input.username, username) && constantTimeTextEqual(input.password, password))
+      : undefined;
+    if (!account) {
       recordFailedLogin(request, 'admin');
       return json(response, 401, { message: '账号或密码不正确。' });
     }
-    setSession(response, 'admin');
-    return json(response, 200, { authenticated: true, username: env.ADMIN_USERNAME });
+    setSession(response, 'admin', account[0]);
+    return json(response, 200, { authenticated: true, username: account[0] });
   }
   if (method === 'POST' && pathName === '/api/admin/logout') {
     const token = cookies(request)['chisha_admin_session'];
