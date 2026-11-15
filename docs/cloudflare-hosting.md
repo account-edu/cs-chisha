@@ -18,6 +18,14 @@ Cloudflare 安装锁文件中的依赖后执行构建命令。测试失败时停
 
 自动发布沿用现有 Worker、SQLite Durable Object 和 Cloudflare Secrets。保留当前绑定、迁移标签和 Worker 名称。日常功能先发 PR，合并到 `master` 后触发生产发布。
 
+### 使用 GitHub Actions 发布
+
+当负责人无法安装 Cloudflare GitHub App 时，可以用仓库中的 `Publish Chisha to Cloudflare` 工作流。仅启用一条自动发布路线。
+
+1. 在现有 Worker 的 Settings → Builds 创建只允许发布 `chisha-campus-food` 的 API Token。
+2. 在负责人仓库的 **Settings → Secrets and variables → Actions** 添加仓库 Secret `CLOUDFLARE_API_TOKEN` 和仓库变量 `CLOUDFLARE_ACCOUNT_ID`。部署 Token 与网站管理员密码分别管理。
+3. 合并工作流后，推送到 `master` 即触发发布，也可在 Actions 页面手动从 `master` 运行。工作流会核对公网发布版本与后端健康状态。
+
 ## 手动部署与恢复
 
 1. 用 Node.js 22 或更新版本执行 `npm ci`、`npm run build`、`npm test` 和 `npm run test:cloud`。
