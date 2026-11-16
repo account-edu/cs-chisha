@@ -4,6 +4,8 @@
 
 ## 当前入口
 
+- 第 8 周交付：[架构基线](architecture.md) · [ADR-003 存储决策](../adr/003-verified-menu-storage.md) · [依赖与风险](dependency.md) · [技术探针计划](spike/plan.md)。
+
 - [全局业务边界](../context.md)：范围、数据与AI限制、当前基线。
 - [AI与开发规则](../AGENTS.md)：协作和文件约定；[CLAUDE.md](../CLAUDE.md)保留既有兼容入口。
 - [需求与验收](../spec/README.md)：SRS及当前验收口径。
