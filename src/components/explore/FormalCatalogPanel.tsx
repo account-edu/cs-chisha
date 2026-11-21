@@ -1,0 +1,891 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileCheck2,
+  Filter,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import {
+  buildM01SelectionRequest,
+  FormalCatalogItem,
+  formatCatalogPrice,
+  formatCatalogSupply,
+  getFormalCatalog,
+  MEAL_TYPE_LABELS,
+  Mvp2ApiError,
+  Mvp2MealType,
+  Mvp2RecommendationRequest,
+  Mvp2RecommendationResponse,
+  parseDietaryConstraintsInput,
+  PRESET_DIETARY_OPTIONS,
+  PRESET_TASTE_OPTIONS,
+  SOURCE_TYPE_LABELS,
+  submitMvp2Recommendations,
+} from '../../services/campusData';
+
+interface FormalCatalogPanelProps {
+  campusId?: string;
+  stalls?: Array<{ id: string; name: string; areaId?: string; areaName?: string }>;
+  onResultHandOff?: (payload: {
+    request: Mvp2RecommendationRequest;
+    rawForm: {
+      mealType: Mvp2MealType;
+      budgetYuan: string;
+      canteenId: string;
+      stallId: string;
+      selectedTasteCodes: string[];
+      selectedDietaryCodes: string[];
+      customDietaryText: string;
+    };
+    response: Mvp2RecommendationResponse;
+  }) => void;
+}
+
+const CANTEEN_OPTIONS = [
+  { id: '', name: '全部奉贤食堂' },
+  { id: 'canteen-ziteng', name: '紫藤苑' },
+  { id: 'canteen-jingui', name: '金桂苑（含云餐厅）' },
+  { id: 'canteen-yulan', name: '玉兰苑' },
+  { id: 'canteen-haitang', name: '海棠苑' },
+  { id: 'shop-shida-xiaochu', name: '师大小厨' },
+];
+
+const REASON_CODE_LABELS: Record<string, { title: string; desc: string }> = {
+  catalog_empty: {
+    title: '暂无已核验菜品',
+    desc: '奉贤校区正式目录当前尚无通过核验的菜品记录（演示与待审核记录已隔离）。',
+  },
+  no_match: {
+    title: '没有符合条件的菜品',
+    desc: '当前筛选范围或条件下没有匹配的已核验规格，请调整条件后重试。',
+  },
+  over_budget: {
+    title: '预算内没有菜品',
+    desc: '当前范围内有可比较的堂食常规价规格，但均超出所填预算上限（系统不会用外卖价替代堂食价）。',
+  },
+  evidence_insufficient: {
+    title: '证据不足，无法确认符合所填忌口',
+    desc: '包含未识别的硬性忌口或候选缺少配料与交叉接触证据，系统不会自动忽略或放宽忌口限制。',
+  },
+  no_supply: {
+    title: '该餐次没有符合条件的可用菜品',
+    desc: '符合预算与忌口的正式规格当前均明确停售、售罄或关闭。',
+  },
+};
+
+export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
+  campusId = 'shnu-fengxian',
+  stalls = [],
+  onResultHandOff,
+}) => {
+  // Catalog filter & pagination state
+  const [canteenId, setCanteenId] = useState<string>('');
+  const [stallId, setStallId] = useState<string>('');
+  const [keyword, setKeyword] = useState<string>('');
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [cursorHistory, setCursorHistory] = useState<Array<string | null>>([]);
+  const [limit] = useState<number>(20);
+
+  // Catalog response state
+  const [catalogStatus, setCatalogStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [catalogItems, setCatalogItems] = useState<FormalCatalogItem[]>([]);
+  const [catalogReasonCode, setCatalogReasonCode] = useState<'catalog_empty' | 'no_match' | null>(null);
+  const [catalogRevision, setCatalogRevision] = useState<string | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [catalogRequestId, setCatalogRequestId] = useState<string | null>(null);
+  const [catalogErrorMessage, setCatalogErrorMessage] = useState<string>('');
+  const [cursorNotice, setCursorNotice] = useState<string>('');
+
+  // Condition input form state (M01 -> M02)
+  const [mealType, setMealType] = useState<Mvp2MealType>('lunch');
+  const [budgetYuan, setBudgetYuan] = useState<string>('15.00');
+  const [selectedTasteCodes, setSelectedTasteCodes] = useState<string[]>([]);
+  const [selectedDietaryCodes, setSelectedDietaryCodes] = useState<string[]>([]);
+  const [customDietaryText, setCustomDietaryText] = useState<string>('');
+
+  // Field-level 400 validation details
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  // Recommendation submission state (handoff to M02 / M03)
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
+  const [lastSubmittedPayload, setLastSubmittedPayload] = useState<Mvp2RecommendationRequest | null>(null);
+  const [recommendationResult, setRecommendationResult] = useState<Mvp2RecommendationResponse | null>(null);
+  const [submitErrorMessage, setSubmitErrorMessage] = useState<string>('');
+  const [submitErrorRequestId, setSubmitErrorRequestId] = useState<string | null>(null);
+
+  const keywordInputRef = useRef<HTMLInputElement | null>(null);
+  const budgetInputRef = useRef<HTMLInputElement | null>(null);
+  const mealTypeSelectRef = useRef<HTMLSelectElement | null>(null);
+
+  const parsedDietaryPreview = useMemo(
+    () => parseDietaryConstraintsInput(selectedDietaryCodes, customDietaryText),
+    [selectedDietaryCodes, customDietaryText]
+  );
+
+  const focusField = (field: string) => {
+    if (field === 'q') keywordInputRef.current?.focus();
+    else if (field === 'budgetMaxFen' || field === 'budget') budgetInputRef.current?.focus();
+    else if (field === 'mealType') mealTypeSelectRef.current?.focus();
+  };
+
+  const applyFieldErrors = (details: Array<{ field: string; reason: string; message?: string }>) => {
+    const map: Record<string, string> = {};
+    for (const item of details) {
+      if (item.field === 'campusId' && item.reason === 'campus_mismatch') {
+        map.campusId = item.message || '仅支持上海师范大学奉贤校区（shnu-fengxian）。';
+      } else if (item.field === 'q') {
+        map.q = item.message || '搜索关键词去除首尾空白后最多 100 个 Unicode 字符。';
+      } else if (item.field === 'budgetMaxFen' || item.field === 'budget') {
+        map.budgetMaxFen = item.message || '预算金额须为 1.00 至 200.00 元，且最多两位小数。';
+      } else if (item.field === 'mealType') {
+        map.mealType = item.message || '请选择有效餐次（早餐、午餐、晚餐或夜宵/加餐）。';
+      } else {
+        map[item.field] = item.message || `字段 ${item.field} 校验未通过（${item.reason}）。`;
+      }
+    }
+    setFieldErrors(map);
+    const firstField = details[0]?.field;
+    if (firstField) focusField(firstField);
+  };
+
+  const loadCatalog = useCallback(
+    async (targetCursor: string | null, isRetryAfter409 = false) => {
+      setCatalogStatus('loading');
+      setCatalogErrorMessage('');
+      if (!isRetryAfter409) setCursorNotice('');
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.q;
+        delete next.campusId;
+        return next;
+      });
+
+      try {
+        const res = await getFormalCatalog({
+          campusId,
+          canteenId: canteenId || null,
+          stallId: stallId || null,
+          q: keyword,
+          cursor: targetCursor,
+          limit,
+        });
+        setCatalogItems(res.items);
+        setCatalogReasonCode(res.reasonCode);
+        setCatalogRevision(res.catalogRevision ?? null);
+        setNextCursor(res.nextCursor ?? null);
+        setCatalogRequestId(res.requestId ?? null);
+        setCursor(targetCursor);
+        setCatalogStatus('loaded');
+      } catch (err) {
+        if (err instanceof Mvp2ApiError) {
+          setCatalogRequestId(err.requestId);
+          if (err.status === 400) {
+            applyFieldErrors(
+              err.details.length > 0
+                ? err.details
+                : [{ field: 'q', reason: err.code, message: err.message }]
+            );
+            setCatalogStatus('idle');
+            return;
+          }
+          if (err.status === 409 && targetCursor !== null && !isRetryAfter409) {
+            // Cursor expired after catalogRevision changed: preserve filters, reset to page 1
+            setCursor(null);
+            setCursorHistory([]);
+            setCursorNotice('目录版本已更新（409），已保留当前筛选条件并重新加载第一页。');
+            await loadCatalog(null, true);
+            return;
+          }
+          setCatalogErrorMessage(err.message || '目录暂不可用，请稍后重试。');
+        } else {
+          setCatalogErrorMessage('目录暂不可用，请检查连接后手动重试。');
+        }
+        setCatalogStatus('error');
+      }
+    },
+    [campusId, canteenId, stallId, keyword, limit]
+  );
+
+  useEffect(() => {
+    loadCatalog(null);
+  }, [canteenId, stallId]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCursorHistory([]);
+    loadCatalog(null);
+  };
+
+  const handleNextPage = () => {
+    if (!nextCursor) return;
+    setCursorHistory((prev) => [...prev, cursor]);
+    loadCatalog(nextCursor);
+  };
+
+  const handleResetToFirstPage = () => {
+    setCursorHistory([]);
+    loadCatalog(null);
+  };
+
+  const toggleTaste = (code: string) => {
+    setSelectedTasteCodes((prev) =>
+      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]
+    );
+  };
+
+  const toggleDietary = (code: string) => {
+    setSelectedDietaryCodes((prev) =>
+      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]
+    );
+  };
+
+  const executeSelectionSubmit = async (payloadToSubmit?: Mvp2RecommendationRequest) => {
+    setSubmitErrorMessage('');
+    setSubmitErrorRequestId(null);
+
+    let payload = payloadToSubmit;
+    if (!payload) {
+      const built = buildM01SelectionRequest({
+        campusId,
+        canteenId: canteenId || null,
+        stallId: stallId || null,
+        mealType,
+        budgetYuan,
+        selectedTasteCodes,
+        selectedDietaryCodes,
+        customDietaryText,
+        allowAI: false,
+      });
+
+      if (!built.ok) {
+        applyFieldErrors(built.details);
+        return;
+      }
+      setFieldErrors({});
+      payload = built.payload;
+    }
+
+    setLastSubmittedPayload(payload);
+    setSubmitStatus('submitting');
+
+    try {
+      const response = await submitMvp2Recommendations(payload);
+      setRecommendationResult(response);
+      setSubmitStatus('done');
+
+      const handoffDetail = {
+        request: payload,
+        rawForm: {
+          mealType,
+          budgetYuan,
+          canteenId,
+          stallId,
+          selectedTasteCodes,
+          selectedDietaryCodes,
+          customDietaryText,
+        },
+        response,
+      };
+      onResultHandOff?.(handoffDetail);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('chisha:mvp2-recommendation-result', { detail: handoffDetail }));
+      }
+    } catch (err) {
+      if (err instanceof Mvp2ApiError) {
+        setSubmitErrorRequestId(err.requestId);
+        if (err.status === 400) {
+          applyFieldErrors(
+            err.details.length > 0
+              ? err.details
+              : [{ field: 'budgetMaxFen', reason: err.code, message: err.message }]
+          );
+          setSubmitStatus('idle');
+          return;
+        }
+        setSubmitErrorMessage(err.message || '结果获取失败，请手动重试。');
+      } else {
+        setSubmitErrorMessage('结果获取失败，请检查网络连接后手动重试。');
+      }
+      setSubmitStatus('error');
+    }
+  };
+
+  const handleSelectionFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    executeSelectionSubmit();
+  };
+
+  return (
+    <section
+      aria-label="M01 正式餐品目录与选餐条件输入"
+      className="rounded-2xl bg-[#fffefa] border border-[#dce3d3] p-5 sm:p-7 space-y-6 shadow-xs"
+    >
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#e8ece0] pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#eaf0e5] text-[#234d40] text-[11px] font-bold">
+              M01 正式目录与条件输入
+            </span>
+            {catalogRevision && (
+              <span className="text-[11px] text-[#7a8a6e] font-mono">
+                目录版本: {catalogRevision}
+              </span>
+            )}
+          </div>
+          <h2 className="mt-1.5 text-xl font-bold text-[#253a32]">
+            奉贤校区已核验餐品目录 & 规则选餐条件
+          </h2>
+          <p className="mt-0.5 text-xs text-[#738267]">
+            仅展示经人工核验的奉贤校区正式规格（演示与待审核数据已隔离）；未知价格与未知供应均如实标注。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => loadCatalog(cursor)}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#d5dec9] text-xs font-semibold text-[#234d40] hover:bg-[#eff3ea] transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          刷新目录
+        </button>
+      </div>
+
+      {fieldErrors.campusId && (
+        <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{fieldErrors.campusId}</span>
+        </div>
+      )}
+
+      {cursorNotice && (
+        <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 flex items-center justify-between gap-2">
+          <span>{cursorNotice}</span>
+          <button type="button" onClick={() => setCursorNotice('')} className="text-amber-700 underline">
+            知道了
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 7 Cols: Formal Catalog Browser */}
+        <div className="lg:col-span-7 space-y-4">
+          <form onSubmit={handleSearchSubmit} className="rounded-xl bg-[#f7f8f2] border border-[#e3e8da] p-4 space-y-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#253a32]">
+              <Filter className="w-3.5 h-3.5 text-[#47745a]" />
+              <span>1. 按食堂、窗口与关键词浏览正式目录</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="block text-xs font-semibold text-[#5b6b53]">
+                奉贤食堂
+                <select
+                  aria-label="选择奉贤食堂"
+                  value={canteenId}
+                  onChange={(e) => {
+                    setCanteenId(e.target.value);
+                    setStallId('');
+                    setCursorHistory([]);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
+                >
+                  {CANTEEN_OPTIONS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs font-semibold text-[#5b6b53]">
+                窗口筛选
+                <input
+                  type="text"
+                  aria-label="窗口编码或选择"
+                   list="m01-stall-datalist"
+                  value={stallId}
+                  onChange={(e) => {
+                    setStallId(e.target.value);
+                    setCursorHistory([]);
+                  }}
+                  placeholder="全部窗口（可填窗口ID）"
+                  className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
+                />
+                <datalist id="m01-stall-datalist">
+                  {stalls.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </datalist>
+              </label>
+
+              <label className="block text-xs font-semibold text-[#5b6b53]">
+                菜名关键词（≤100字符）
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    ref={keywordInputRef}
+                    type="text"
+                    aria-label="目录菜名关键词"
+                    value={keyword}
+                    onChange={(e) => setKeyword(e.target.value)}
+                    placeholder="搜菜名，留空浏览全部"
+                    className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-[#253a32] outline-none ${
+                      fieldErrors.q ? 'border-rose-500 ring-1 ring-rose-400' : 'border-[#d6dfd0] focus:border-[#234d40]'
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    className="shrink-0 px-3 py-2 rounded-xl bg-[#234d40] hover:bg-[#193b30] text-white text-xs font-bold transition"
+                  >
+                    查询
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            {fieldErrors.q && (
+              <p role="alert" className="text-xs text-rose-600 font-semibold">
+                {fieldErrors.q}
+              </p>
+            )}
+          </form>
+
+          {/* Catalog Status & Items */}
+          {catalogStatus === 'loading' && (
+            <div className="rounded-xl border border-[#e5e9dc] bg-white p-10 text-center text-xs text-[#738267]">
+              正在读取奉贤校区正式目录…
+            </div>
+          )}
+
+          {catalogStatus === 'error' && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-center space-y-3"
+            >
+              <AlertCircle className="w-7 h-7 text-rose-600 mx-auto" />
+              <div>
+                <p className="text-sm font-bold text-rose-900">目录暂不可用</p>
+                <p className="mt-1 text-xs text-rose-700">
+                  {catalogErrorMessage || '无法读取正式目录（可能服务端接口尚未启用或存储读取失败）。'}
+                </p>
+                {catalogRequestId && (
+                  <p className="mt-1 text-[11px] text-rose-500 font-mono">
+                    requestId: {catalogRequestId}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => loadCatalog(cursor)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                保留原查询重试
+              </button>
+            </div>
+          )}
+
+          {catalogStatus === 'loaded' && catalogItems.length === 0 && (
+            <div className="rounded-xl border border-[#e5e9dc] bg-white p-8 text-center space-y-2">
+              <Search className="w-7 h-7 text-[#98a886] mx-auto" />
+              <p className="text-sm font-bold text-[#253a32]">
+                {catalogReasonCode === 'no_match' ? '当前查询无匹配' : '暂无已核验菜品'}
+              </p>
+              <p className="text-xs text-[#7c8c70]">
+                {catalogReasonCode === 'no_match'
+                  ? '正式目录中有已核验记录，但当前食堂、窗口或关键词下没有匹配项。'
+                  : '奉贤校区正式目录当前为空（演示数据与待审核记录不会混入正式目录）。'}
+              </p>
+              {(canteenId || stallId || keyword.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCanteenId('');
+                    setStallId('');
+                    setKeyword('');
+                    setCursorHistory([]);
+                    loadCatalog(null);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#eff3ea] text-[#234d40] text-xs font-semibold hover:bg-[#e2ead8]"
+                >
+                  清空筛选条件
+                </button>
+              )}
+            </div>
+          )}
+
+          {catalogStatus === 'loaded' && catalogItems.length > 0 && (
+            <div className="space-y-3">
+              <div className="divide-y divide-[#ecefe5] rounded-xl border border-[#e2e7d8] bg-white overflow-hidden">
+                {catalogItems.map((item) => {
+                  const priceInfo = formatCatalogPrice(item.priceFen, item.priceChannel);
+                  const supplyInfo = formatCatalogSupply(item.supplyStatus);
+                  const sourceTypeLabel = item.sourceType
+                    ? SOURCE_TYPE_LABELS[item.sourceType] || item.sourceType
+                    : '来源类型待补充';
+
+                  return (
+                    <article
+                      key={`${item.specId || item.dishId}-${item.priceChannel || 'default'}`}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#fafbf7] transition"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-bold text-[#253a32]">{item.name}</h3>
+                          <span className="px-2 py-0.5 rounded-md bg-[#eef2e8] text-[#355643] text-[11px] font-semibold">
+                            规格：{item.spec || '默认规格'}
+                          </span>
+                          <span className="text-[10px] text-[#8b997f] font-mono">
+                            #{item.specId || item.dishId}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-[#617158]">
+                          {item.canteenName || item.canteenId} · {item.stallName || item.stallId}
+                          {item.floor ? ` · ${item.floor}楼` : ''}
+                          {item.windowNumber ? ` · ${item.windowNumber}号窗口` : ''}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#7c8b72]">
+                          <span className="inline-flex items-center gap-1">
+                            <FileCheck2 className="w-3 h-3 text-[#47745a]" />
+                            来源：{item.source || '来源待补充'}（{sourceTypeLabel}）
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-[#7c8b72]" />
+                            核验时间：{item.checkedAt || '待核实'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex sm:flex-col items-end justify-between gap-1.5 shrink-0">
+                        <div className="text-right">
+                          <span
+                            className={`text-sm font-extrabold ${
+                              priceInfo.isUnknown
+                                ? 'text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 text-xs'
+                                : 'text-[#bd4a2f]'
+                            }`}
+                          >
+                            {priceInfo.text}
+                          </span>
+                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
+                            {priceInfo.channelLabel}
+                          </span>
+                        </div>
+
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                            supplyInfo.isUnknown
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          }`}
+                        >
+                          {supplyInfo.text}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Pagination Bar */}
+              <div className="flex items-center justify-between text-xs text-[#6d7c63] pt-1">
+                <span>
+                  当前页共 {catalogItems.length} 条已核验规格
+                  {cursor ? ` · 游标分页中` : ' · 第 1 页'}
+                </span>
+                <div className="flex items-center gap-2">
+                  {cursorHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleResetToFirstPage}
+                      className="px-3 py-1.5 rounded-lg border border-[#d6dfd0] bg-white hover:bg-[#f2f5ed] font-semibold"
+                    >
+                      返回首页
+                    </button>
+                  )}
+                  {nextCursor && (
+                    <button
+                      type="button"
+                      onClick={handleNextPage}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#234d40] text-white font-semibold hover:bg-[#193b30]"
+                    >
+                      下一页 <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right 5 Cols: M01 Condition Input Form -> M02 / M03 */}
+        <div className="lg:col-span-5 space-y-4">
+          <form
+            onSubmit={handleSelectionFormSubmit}
+            className="rounded-xl bg-[#f4f6ee] border border-[#dce3d0] p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#253a32]">
+                <Sparkles className="w-4 h-4 text-[#bd4a2f]" />
+                <span>2. 填写选餐条件（M01 → M02 正式契约）</span>
+              </div>
+              <span className="text-[10px] text-[#738267]">元精确转分 · 保留未识别忌口</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block text-xs font-semibold text-[#4b5b44]">
+                就餐餐次（必填）
+                <select
+                  ref={mealTypeSelectRef}
+                  aria-label="就餐餐次"
+                  value={mealType}
+                  onChange={(e) => setMealType(e.target.value as Mvp2MealType)}
+                  className={`mt-1 w-full rounded-xl border bg-white px-3 py-2 text-xs text-[#253a32] outline-none ${
+                    fieldErrors.mealType ? 'border-rose-500 ring-1 ring-rose-400' : 'border-[#d6dfd0] focus:border-[#234d40]'
+                  }`}
+                >
+                  {(Object.keys(MEAL_TYPE_LABELS) as Mvp2MealType[]).map((key) => (
+                    <option key={key} value={key}>
+                      {MEAL_TYPE_LABELS[key]} ({key})
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.mealType && (
+                  <span role="alert" className="mt-1 block text-[11px] text-rose-600">
+                    {fieldErrors.mealType}
+                  </span>
+                )}
+              </label>
+
+              <label className="block text-xs font-semibold text-[#4b5b44]">
+                预算上限（元，1.00—200.00）
+                <input
+                  ref={budgetInputRef}
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="预算上限（元）"
+                  value={budgetYuan}
+                  onChange={(e) => setBudgetYuan(e.target.value)}
+                  placeholder="例如：15 或 15.00"
+                  className={`mt-1 w-full rounded-xl border bg-white px-3 py-2 text-xs text-[#253a32] outline-none ${
+                    fieldErrors.budgetMaxFen ? 'border-rose-500 ring-1 ring-rose-400' : 'border-[#d6dfd0] focus:border-[#234d40]'
+                  }`}
+                />
+                {fieldErrors.budgetMaxFen && (
+                  <span role="alert" className="mt-1 block text-[11px] text-rose-600">
+                    {fieldErrors.budgetMaxFen}
+                  </span>
+                )}
+              </label>
+            </div>
+
+            {/* Optional Taste Preferences */}
+            <div>
+              <span className="block text-xs font-semibold text-[#4b5b44] mb-1.5">
+                口味偏好（可选，仅作排序加分）
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_TASTE_OPTIONS.map((t) => {
+                  const active = selectedTasteCodes.includes(t.code);
+                  return (
+                    <button
+                      key={t.code}
+                      type="button"
+                      onClick={() => toggleTaste(t.code)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                        active
+                          ? 'bg-[#234d40] text-white border-[#234d40]'
+                          : 'bg-white text-[#5d6d55] border-[#d6dfd0] hover:border-[#9eb192]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Hard Dietary Constraints */}
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[#4b5b44]">
+                硬性忌口（可选，缺配料证据或无法识别时系统绝不自动忽略）
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_DIETARY_OPTIONS.map((d) => {
+                  const active = selectedDietaryCodes.includes(d.code);
+                  return (
+                    <button
+                      key={d.code}
+                      type="button"
+                      onClick={() => toggleDietary(d.code)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                        active
+                          ? 'bg-rose-700 text-white border-rose-700'
+                          : 'bg-white text-[#5d6d55] border-[#d6dfd0] hover:border-rose-300'
+                      }`}
+                    >
+                      忌{d.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label className="block text-[11px] text-[#5c6c54]">
+                其他硬性忌口原文（多个用逗号或分号分隔，未识别项将以 unparsed 原样交接并保留回填）
+                <input
+                  type="text"
+                  aria-label="其他硬性忌口原文"
+                  value={customDietaryText}
+                  onChange={(e) => setCustomDietaryText(e.target.value)}
+                  placeholder="例如：折耳根、芹菜"
+                  className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
+                />
+              </label>
+
+              {parsedDietaryPreview.unparsedLabels.length > 0 && (
+                <div
+                  role="status"
+                  className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900"
+                >
+                  已识别到未内置的硬性忌口：
+                  <b>{parsedDietaryPreview.unparsedLabels.join('、')}</b>。
+                  提交时将以 <code>unparsed</code> 原样交接给 M02，系统不会自动忽略该限制。
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitStatus === 'submitting'}
+              className="w-full py-2.5 rounded-xl bg-[#bd4a2f] hover:bg-[#a63f27] disabled:opacity-60 text-white text-xs font-bold transition shadow-xs"
+            >
+              {submitStatus === 'submitting' ? '正在按规则筛选…' : '提交选餐条件（堂食规则筛选）'}
+            </button>
+          </form>
+
+          {/* Handoff Result / Error Preview Box (M01 <-> M03) */}
+          {lastSubmittedPayload && (
+            <div className="rounded-xl border border-[#dce3d0] bg-white p-4 space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#253a32]">M01 → M02 已交接条件摘要</span>
+                <span className="font-mono text-[11px] text-[#5b7350]">
+                  budgetMaxFen={lastSubmittedPayload.budgetMaxFen}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#6d7c63]">
+                餐次：{MEAL_TYPE_LABELS[lastSubmittedPayload.mealType]} · 预算上限：
+                ¥{(lastSubmittedPayload.budgetMaxFen / 100).toFixed(2)}（{lastSubmittedPayload.budgetMaxFen} 分）
+                {lastSubmittedPayload.dietaryConstraints.length > 0 && (
+                  <>
+                    {' '}
+                    · 忌口：
+                    {lastSubmittedPayload.dietaryConstraints
+                      .map((c) => `${c.label}(${c.kind})`)
+                      .join('、')}
+                  </>
+                )}
+              </p>
+
+              {submitStatus === 'error' && (
+                <div role="alert" className="rounded-lg bg-rose-50 border border-rose-200 p-3 space-y-2 text-rose-900">
+                  <p className="font-bold">结果获取失败</p>
+                  <p className="text-[11px] text-rose-700">{submitErrorMessage}</p>
+                  {submitErrorRequestId && (
+                    <p className="text-[10px] font-mono text-rose-500">requestId: {submitErrorRequestId}</p>
+                  )}
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => executeSelectionSubmit(lastSubmittedPayload)}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700"
+                    >
+                      用原条件手动重试
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => budgetInputRef.current?.focus()}
+                      className="px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-800 font-semibold text-[11px]"
+                    >
+                      修改条件（已保留原输入）
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {submitStatus === 'done' && recommendationResult && (
+                <div className="space-y-2 border-t border-[#eef1e6] pt-2.5">
+                  {recommendationResult.result.status === 'matched' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <span>
+                          匹配成功（共 {recommendationResult.result.candidates.length} 条正式规格）
+                        </span>
+                      </div>
+                      {recommendationResult.result.candidates.map((cand) => (
+                        <div
+                          key={cand.dishId}
+                          className="rounded-lg border border-[#e3e9d9] bg-[#fafbf7] p-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between">
+                            <strong>
+                              {cand.name} · {cand.spec}
+                            </strong>
+                            <span className="text-[#bd4a2f] font-extrabold">
+                              ¥{(cand.price.amountFen / 100).toFixed(2)}（堂食价）
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#6a7a61]">
+                            {cand.canteenName} · {cand.stallName} · 来源：{cand.price.source}（核验：
+                            {cand.price.checkedAt}）
+                          </p>
+                          <p className="text-[10px] text-amber-800">
+                            供应状态：{cand.supply.status === 'available' ? '有供应' : '供应待确认'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-lg bg-amber-50/80 border border-amber-200 p-3 space-y-1.5 text-amber-950">
+                      <p className="font-bold">
+                        {
+                          (
+                            REASON_CODE_LABELS[recommendationResult.result.reasonCode || 'no_match'] ||
+                            REASON_CODE_LABELS.no_match
+                          ).title
+                        }
+                      </p>
+                      <p className="text-[11px] text-amber-800">
+                        {
+                          (
+                            REASON_CODE_LABELS[recommendationResult.result.reasonCode || 'no_match'] ||
+                            REASON_CODE_LABELS.no_match
+                          ).desc
+                        }
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => budgetInputRef.current?.focus()}
+                        className="mt-1 inline-block px-3 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold text-[11px]"
+                      >
+                        修改条件（已保留原输入）
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
