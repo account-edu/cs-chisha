@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AdminCatalogPanel } from './AdminCatalogPanel';
+import { AdminMenuImportPanel } from './AdminMenuImportPanel';
 import { createAdminInvites, getAdminInvites } from '../../services/adminCatalog';
 import type { InviteCode } from '../../types';
 import { checkAdminSession, loginAdmin, logoutAdmin } from '../../services/admin';
@@ -30,7 +31,7 @@ export const AdminModal: React.FC = () => {
     showToast,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'catalog' | 'invites' | 'submissions' | 'reports'>('catalog');
+  const [activeTab, setActiveTab] = useState<'catalog' | 'menu_import' | 'invites' | 'submissions' | 'reports'>('catalog');
   const [serverInvites, setServerInvites] = useState<InviteCode[]>([]);
 
   // Generator inputs
@@ -143,6 +144,9 @@ export const AdminModal: React.FC = () => {
           <button onClick={() => setActiveTab('catalog')} className={`px-4 py-2 rounded-xl transition ${activeTab === 'catalog' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>
             <span>食堂与窗口</span>
           </button>
+          <button onClick={() => setActiveTab('menu_import')} className={`px-4 py-2 rounded-xl transition ${activeTab === 'menu_import' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>
+            <span>XLSX 批量导入 (M04)</span>
+          </button>
           <button
             onClick={() => setActiveTab('invites')}
             className={`px-4 py-2 rounded-xl transition flex items-center gap-1.5 ${
@@ -194,6 +198,7 @@ export const AdminModal: React.FC = () => {
         {/* Tab Contents */}
         <div className="flex-1 overflow-y-auto p-6">
           {activeTab === 'catalog' && <AdminCatalogPanel />}
+          {activeTab === 'menu_import' && <AdminMenuImportPanel />}
 
           {/* TAB 1: INVITE CODES */}
           {activeTab === 'invites' && (
