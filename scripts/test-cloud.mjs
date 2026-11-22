@@ -24,7 +24,8 @@ const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
 async function start() {
   output = '';
   worker = spawn(process.execPath, [
-    'node_modules/wrangler/bin/wrangler.js', 'dev', '--port', String(port), '--ip', '127.0.0.1',
+    'node_modules/wrangler/bin/wrangler.js', 'dev', 'tests/fixtures/cloud-worker.js',
+    '--port', String(port), '--ip', '127.0.0.1',
     '--persist-to', state, '--var', 'ADMIN_USERNAME:' + username, '--var', 'ADMIN_PASSWORD:' + password,
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
   for (const stream of [worker.stdout, worker.stderr]) stream.on('data', chunk => { output += chunk; });
@@ -56,6 +57,10 @@ try {
   const homepage = await request('/');
   assert.equal(homepage.status, 200);
   assert.match(await homepage.text(), /id="root"/);
+  const secondBackend = await request('/api/test-second-backend');
+  assert.equal(secondBackend.status, 200, await secondBackend.clone().text());
+  assert.equal((await secondBackend.json()).ok, true);
+  assert.equal((await request('/api/health')).status, 200);
   assert.equal((await request('/api/admin/stalls')).status, 401);
   assert.equal((await request('/api/admin/login', { origin: 'https://other.example', body: { username, password } })).status, 403);
   const login = await request('/api/admin/login', { body: { username, password } });
@@ -114,7 +119,7 @@ try {
   const image = await request(imageUrl);
   assert.equal(image.headers.get('content-type'), 'image/png');
   assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'), png);
-  console.log('Cloud runtime: origin protection, upload, commit, approval, catalog and persisted sessions, menu and image verified.');
+  console.log('Cloud runtime: multiple object instances, origin protection, upload, commit, approval, catalog and persisted sessions, menu and image verified.');
 } catch (error) {
   if (!error.message.startsWith('Worker did not start:')) console.error(output);
   throw error;
