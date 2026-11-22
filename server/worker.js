@@ -1,10 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
-import { handleAsNodeRequest } from 'cloudflare:node';
+import { httpServerHandler } from 'cloudflare:node';
 import { createApplication } from './app.js';
 import { cloudSessions, cloudStorage } from './cloud-storage.js';
 import maps from '../src/mock/maps.json';
-
-const apiPort = 8787;
 
 export class ChishaBackend extends DurableObject {
   constructor(ctx, env) {
@@ -17,13 +15,14 @@ export class ChishaBackend extends DurableObject {
         publicRequest: true,
         fetchImpl: (...args) => fetch(...args),
       });
-      app.listen(apiPort);
+      // Isolates can host multiple object instances. Each server needs its own routing port.
+      return httpServerHandler(app);
     });
   }
 
   async fetch(request) {
-    await this.ready;
-    return handleAsNodeRequest(apiPort, request);
+    const handler = await this.ready;
+    return handler.fetch(request);
   }
 }
 
