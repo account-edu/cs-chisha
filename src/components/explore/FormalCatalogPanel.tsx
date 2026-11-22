@@ -114,6 +114,9 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
   // Recommendation submission state (handoff to M02 / M03)
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
+  const [submitErrorKind, setSubmitErrorKind] = useState<'condition' | 'network' | 'http' | 'contract' | null>(null);
+  const submitSeq = useRef(0);
+  const inflightKey = useRef<string | null>(null);
   const [lastSubmittedPayload, setLastSubmittedPayload] = useState<Mvp2RecommendationRequest | null>(null);
   const [recommendationResult, setRecommendationResult] = useState<Mvp2RecommendationResponse | null>(null);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string>('');
@@ -277,11 +280,21 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
       payload = built.payload;
     }
 
+    // 同一条件在途时合并为一次请求，避免重复提交
+    const key = JSON.stringify(payload);
+    if (inflightKey.current === key) return;
+    inflightKey.current = key;
+    const mySeq = ++submitSeq.current;
     setLastSubmittedPayload(payload);
+    setRecommendationResult(null);
+    setSubmitErrorKind(null);
     setSubmitStatus('submitting');
 
     try {
       const response = await submitMvp2Recommendations(payload);
+      // 迟到的旧响应不得覆盖新结果
+      if (mySeq !== submitSeq.current) return;
+      inflightKey.current = null;
       setRecommendationResult(response);
       setSubmitStatus('done');
 
@@ -303,8 +316,11 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         window.dispatchEvent(new CustomEvent('chisha:mvp2-recommendation-result', { detail: handoffDetail }));
       }
     } catch (err) {
+      if (mySeq !== submitSeq.current) return;
+      inflightKey.current = null;
       if (err instanceof Mvp2ApiError) {
         setSubmitErrorRequestId(err.requestId);
+        setSubmitErrorKind(err.code === 'invalid_response' ? 'contract' : err.status === 400 ? 'condition' : 'http');
         if (err.status === 400) {
           applyFieldErrors(
             err.details.length > 0
@@ -316,6 +332,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         }
         setSubmitErrorMessage(err.message || '结果获取失败，请手动重试。');
       } else {
+        setSubmitErrorKind('network');
         setSubmitErrorMessage('结果获取失败，请检查网络连接后手动重试。');
       }
       setSubmitStatus('error');
@@ -800,9 +817,18 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                 )}
               </p>
 
+              {submitStatus === 'submitting' && (
+                <div role="status" className="rounded-lg bg-[#f4f7ec] border border-[#dce3d3] p-3 text-[11px] text-[#4c5b43]">
+                  正在选餐…（已保留当前条件；上次候选已隐藏，避免与本次结果混淆）
+                </div>
+              )}
+
               {submitStatus === 'error' && (
                 <div role="alert" className="rounded-lg bg-rose-50 border border-rose-200 p-3 space-y-2 text-rose-900">
-                  <p className="font-bold">结果获取失败</p>
+                  <p className="font-bold">
+                    结果获取失败
+                    {submitErrorKind === 'contract' ? '（响应与契约不一致，整次丢弃）' : ''}
+                  </p>
                   <p className="text-[11px] text-rose-700">{submitErrorMessage}</p>
                   {submitErrorRequestId && (
                     <p className="text-[10px] font-mono text-rose-500">requestId: {submitErrorRequestId}</p>
