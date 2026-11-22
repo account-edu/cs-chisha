@@ -1,5 +1,7 @@
 # MVP2 M03 规约冷启动校验记录（#32）
 
+**确认版材料已补齐。** 使用[正式 M03 规约](../../spec/mvp2/module-03-result.md)、[范围](../../spec/mvp2/scope.md)和[契约](../../spec/mvp2/contracts.md)同一提交复测。下文记录初次材料缺失和实际回答，浏览器验收另外见[验证记录](mvp2-validation-plan.md)。
+
 **结论：理解通过（3/3 场景与预期一致）；材料缺项 1 处、可补充规则 9 条，需补给 M03 的 MVP2 模块 Spec。**
 
 - 关联工单：[#32 \[MVP2\] 规约冷启动 M03](https://github.com/account-edu/cs-chisha/issues/32)

@@ -2,6 +2,8 @@
 
 录入以[单表九栏](../../docs/data/menu-workbook-format.md)为准。下列接口覆盖 #40、#42、#43、#45、#46、#47、#49、#50、#59。旧版窗口菜品、社区及选餐接口继续供现有网页调用。
 
+[MVP2 范围](scope.md) · [M03 正式结果](module-03-result.md) · [M05 核验与发布](module-verification.md) · [M06 AI 排序](module-ai.md)
+
 ## 上传到发布
 
 管理员通过现有登录接口获取管理员会话。普通用户调用管理接口返回 403，未登录返回 401。每个响应包含 requestId。
@@ -21,9 +23,24 @@
 - 审核列表按创建时间和记录 ID 排序，默认 20 条，最多 100 条。通过 status=approved 可以查到可停用的生效修订，其 active 为 true；也可查询 rejected 和 archived。数据变更导致旧游标失效时返回 409。更新待审核期间仍展示旧的已发布修订。
 - 管理接口失败返回 requestId、code、message，适用时另带 details 或 errors。业务保存失败返回 500，审核、审计和幂等记录一起提交。本地落盘沿用原子文件替换，云端沿用 Durable Object 的存储事务。
 
+### 核验决定的并发与错误
+
+| HTTP / code | 触发条件 | 客户端处理 |
+|---|---|---|
+| 409 `revision_conflict` | 请求提供的正整数 revision 与该审核记录当前修订不同 | 刷新记录，显示最新值并重新人工审阅。原决定不自动重放。服务端保留先前成功的决定与审计 |
+| 409 `review_state_conflict` | revision 一致，但当前状态或有效版本不允许该动作 | 刷新记录，只提供允许的动作 |
+| 409 `duplicate_dish` | 发布时另一已登记规格占用了同窗口、同菜名及同规格的身份 | 提示冲突，核对后处理 |
+| 422 `evidence_incomplete` | 缺归属或已知堂食价的来源 | 显示 details，保留待核验状态 |
+| 422 `invalid_review` | revision、动作或理由不满足约束 | 提示管理员修正输入 |
+| 404 `not_found` | 审核记录不存在 | 刷新当前列表 |
+
+审核的 revision 属于单条待核验记录。批量导入确认也可能返回 revision_conflict，但它比较的是预览的 baseRevision，需要重新上传预览。待核验列表的旧分页游标返回 stale_cursor。
+
 ## 正式目录和规则选餐
 
 **GET /api/catalog?campusId=shnu-fengxian** 支持 canteenId、stallId、q、cursor、limit。q 最多 100 个字符，支持搜索菜名、规格、食堂、窗口。响应包含 requestId、campusId、catalogRevision、items、nextCursor、reasonCode。仅返回有效的已核验修订。未知规格为空字符串，未知价为 null。游标绑定查询条件和目录版本。
+
+当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。
 
 **POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。请求新增 allowAI，默认 false。预算为 100 至 20000 整数分，餐次为 breakfast、lunch、dinner、snack。有正式目录时按位置、明确餐次、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回，需要客户端按 unknown 展示。当前采集表没有可核验口味、配料或交叉接触字段，因此口味计分相同时按堂食价和规格 ID 排序，有硬忌口而证据不足时返回 evidence_insufficient。
 

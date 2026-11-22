@@ -1,5 +1,7 @@
 # MVP2 M05 规约冷启动校验记录（#34）
 
+**确认版材料已补齐。** [核验契约](../../spec/mvp2/contracts.md#核验决定的并发与错误)明确旧修订返回 `409 revision_conflict`。被测方指出原材料未定义该条的判断保留。复测使用同一提交的 [M05 规约](../../spec/mvp2/module-verification.md)、范围和契约。
+
 **结论：理解通过（2/3 场景与预期一致，1 场景在材料中确为缺项并被正确识别）；需补「并发 revision 冲突」语义。**
 
 - 关联工单：[#34 \[MVP2\] 规约冷启动 M05](https://github.com/account-edu/cs-chisha/issues/34)

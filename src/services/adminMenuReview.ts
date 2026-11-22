@@ -65,6 +65,7 @@ export class MenuReviewError extends Error {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+const invalidResponse = () => new MenuReviewError(502, 'invalid_response', '核验服务响应不完整，请刷新后确认最新状态。');
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
   const text = await response.text();
@@ -99,14 +100,15 @@ async function request<T>(path: string, init: RequestInit, shape: (body: Record<
 }
 
 const toItem = (value: unknown): MenuReviewItem | null => {
-  if (!isRecord(value) || typeof value.id !== 'string' || !isRecord(value.fields)) return null;
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id || !isRecord(value.fields) ||
+      typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) || value.revision < 1) return null;
   const fields = value.fields;
   return {
     id: value.id,
     dishId: typeof value.dishId === 'string' ? value.dishId : '',
     entityType: typeof value.entityType === 'string' ? value.entityType : 'dish',
     status: (typeof value.status === 'string' ? value.status : 'pending') as MenuReviewStatus,
-    revision: Number(value.revision) || 1,
+    revision: value.revision,
     batchId: typeof value.batchId === 'string' ? value.batchId : '',
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
     changes: Array.isArray(value.changes) ? value.changes.filter((item): item is string => typeof item === 'string') : [],
@@ -142,8 +144,12 @@ export async function listMenuReviews(
   const query = new URLSearchParams({ status, limit: String(limit) });
   if (options.cursor) query.set('cursor', options.cursor);
   return request(`/api/admin/menu-reviews?${query.toString()}`, { method: 'GET', headers: { Accept: 'application/json' } }, body => {
-    const items = Array.isArray(body.items) ? body.items.map(toItem).filter((item): item is MenuReviewItem => item !== null) : [];
-    return { items, nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null };
+    if (!Array.isArray(body.items) || (body.nextCursor !== null && typeof body.nextCursor !== 'string')) {
+      throw invalidResponse();
+    }
+    const items = body.items.map(toItem).filter((item): item is MenuReviewItem => item !== null);
+    if (items.length !== body.items.length || items.some(item => item.status !== status)) throw invalidResponse();
+    return { items, nextCursor: body.nextCursor };
   }, fetchImpl);
 }
 
@@ -160,11 +166,14 @@ export async function decideMenuReview(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ revision: input.revision, decision: input.decision, reason: input.reason ?? null }),
-  }, body => ({
-    revision: Number(body.revision) || 0,
-    catalogRevision: typeof body.catalogRevision === 'string' ? body.catalogRevision : '',
-    status: (typeof body.status === 'string' ? body.status : 'pending') as MenuReviewStatus,
-  }), fetchImpl);
+  }, body => {
+    const expected = { approve: 'approved', reject: 'rejected', archive: 'archived' } as const;
+    if (typeof body.revision !== 'number' || !Number.isSafeInteger(body.revision) || body.revision <= input.revision ||
+        typeof body.catalogRevision !== 'string' || !body.catalogRevision || body.status !== expected[input.decision]) {
+      throw invalidResponse();
+    }
+    return { revision: body.revision, catalogRevision: body.catalogRevision, status: expected[input.decision] };
+  }, fetchImpl);
 }
 
 export const formatFen = (fen: number | null | undefined): string =>

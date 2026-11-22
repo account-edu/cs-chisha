@@ -85,21 +85,21 @@ check('P1-2 预算 1500', ['empty', 'over_budget', 0], [low.result.status, low.r
 check('P1-2 预算 1600 入选', ['matched', null, 1600], [exact.result.status, exact.result.reasonCode, exact.result.candidates[0]?.price.amountFen]);
 check('P1-2 快照带来源与渠道', ['紫藤苑二楼窗口价目牌', 'dine_in'], [exact.result.candidates[0]?.price.source, exact.result.candidates[0]?.price.channel]);
 
-// P1-3 数据模型能否表达外卖价：写入 takeaway 渠道会被忽略
-const probe = baseStore(1600);
-probe.menu.published['dish-a'].priceChannel = 'takeaway';
-const takeawayAttempt = formalMenu(probe)[0];
-check('P1-3 写 takeaway 仍回读 dine_in（模型无渠道字段）', 'dine_in', takeawayAttempt?.priceChannel);
+// P1-3 单表仅有堂食价。缺价或来源时，正式筛选无可比较价格。
+const missingSource = baseStore(1600);
+missingSource.menu.published['dish-a'].source = null;
+check('P1-3 堂食来源缺失 -> no_match', 'no_match', (await run(missingSource, 1600)).result.reasonCode);
 const noPrice = baseStore(null);
 check('P1-3 无可比较价 -> no_match', 'no_match', (await run(noPrice, 1600)).result.reasonCode);
 
-// P1-4 V1 请求已捕获后切 V2，各请求版本自洽
+// P1-4 分别读取 V1、V2，各自返回该版的版本号和堂食金额。
 const v2 = baseStore(1000);
+v2.menu.catalogRevision = 8;
 const first = await run(v1, 1600);
 const second = await run(v2, 1600);
 check('P1-4 旧请求仍用 V1 金额', 1600, first.result.candidates[0]?.price.amountFen);
 check('P1-4 新请求用 V2 金额', 1000, second.result.candidates[0]?.price.amountFen);
-check('P1-4 两次请求各自版本完整', true, first.result.candidates.length === 1 && second.result.candidates.length === 1);
+check('P1-4 两次请求分别返回版本 rev7 与 rev8', ['rev7', 'rev8'], [first.catalogRevision, second.catalogRevision]);
 
 // P1-5 截断 JSON 后失败，恢复副本后可用
 const raw = await readFile(dataFile, 'utf8');

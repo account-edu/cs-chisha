@@ -29,22 +29,23 @@ import {
   submitMvp2Recommendations,
 } from '../../services/campusData';
 
+interface SelectionSubmission {
+  request: Mvp2RecommendationRequest;
+  rawForm: {
+    mealType: Mvp2MealType;
+    budgetYuan: string;
+    canteenId: string;
+    stallId: string;
+    selectedTasteCodes: string[];
+    selectedDietaryCodes: string[];
+    customDietaryText: string;
+  };
+}
+
 interface FormalCatalogPanelProps {
   campusId?: string;
   stalls?: Array<{ id: string; name: string; areaId?: string; areaName?: string }>;
-  onResultHandOff?: (payload: {
-    request: Mvp2RecommendationRequest;
-    rawForm: {
-      mealType: Mvp2MealType;
-      budgetYuan: string;
-      canteenId: string;
-      stallId: string;
-      selectedTasteCodes: string[];
-      selectedDietaryCodes: string[];
-      customDietaryText: string;
-    };
-    response: Mvp2RecommendationResponse;
-  }) => void;
+  onResultHandOff?: (payload: SelectionSubmission & { response: Mvp2RecommendationResponse }) => void;
 }
 
 const CANTEEN_OPTIONS = [
@@ -116,8 +117,10 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
   const [submitErrorKind, setSubmitErrorKind] = useState<'condition' | 'network' | 'http' | 'contract' | null>(null);
   const submitSeq = useRef(0);
-  const inflightKey = useRef<string | null>(null);
-  const [lastSubmittedPayload, setLastSubmittedPayload] = useState<Mvp2RecommendationRequest | null>(null);
+  const activeSelectionKey = useRef<string | null>(null);
+  const inflightSelections = useRef(new Map<string, Promise<Mvp2RecommendationResponse>>());
+  const [lastSubmission, setLastSubmission] = useState<SelectionSubmission | null>(null);
+  const lastSubmittedPayload = lastSubmission?.request;
   const [recommendationResult, setRecommendationResult] = useState<Mvp2RecommendationResponse | null>(null);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string>('');
   const [submitErrorRequestId, setSubmitErrorRequestId] = useState<string | null>(null);
@@ -254,12 +257,9 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
     );
   };
 
-  const executeSelectionSubmit = async (payloadToSubmit?: Mvp2RecommendationRequest) => {
-    setSubmitErrorMessage('');
-    setSubmitErrorRequestId(null);
-
-    let payload = payloadToSubmit;
-    if (!payload) {
+  const executeSelectionSubmit = async (retry?: SelectionSubmission) => {
+    let submission = retry;
+    if (!submission) {
       const built = buildM01SelectionRequest({
         campusId,
         canteenId: canteenId || null,
@@ -277,47 +277,43 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         return;
       }
       setFieldErrors({});
-      payload = built.payload;
+      submission = {
+        request: built.payload,
+        rawForm: { mealType, budgetYuan, canteenId, stallId, selectedTasteCodes, selectedDietaryCodes, customDietaryText },
+      };
     }
 
-    // 同一条件在途时合并为一次请求，避免重复提交
-    const key = JSON.stringify(payload);
-    if (inflightKey.current === key) return;
-    inflightKey.current = key;
+    const key = JSON.stringify(submission.request);
+    if (activeSelectionKey.current === key) return;
+    activeSelectionKey.current = key;
     const mySeq = ++submitSeq.current;
-    setLastSubmittedPayload(payload);
+    setLastSubmission(submission);
     setRecommendationResult(null);
+    setSubmitErrorMessage('');
+    setSubmitErrorRequestId(null);
     setSubmitErrorKind(null);
     setSubmitStatus('submitting');
 
+    let pending = inflightSelections.current.get(key);
+    if (!pending) {
+      pending = submitMvp2Recommendations(submission.request).finally(() => {
+        inflightSelections.current.delete(key);
+      });
+      inflightSelections.current.set(key, pending);
+    }
     try {
-      const response = await submitMvp2Recommendations(payload);
-      // 迟到的旧响应不得覆盖新结果
+      const response = await pending;
       if (mySeq !== submitSeq.current) return;
-      inflightKey.current = null;
       setRecommendationResult(response);
       setSubmitStatus('done');
 
-      const handoffDetail = {
-        request: payload,
-        rawForm: {
-          mealType,
-          budgetYuan,
-          canteenId,
-          stallId,
-          selectedTasteCodes,
-          selectedDietaryCodes,
-          customDietaryText,
-        },
-        response,
-      };
+      const handoffDetail = { ...submission, response };
       onResultHandOff?.(handoffDetail);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('chisha:mvp2-recommendation-result', { detail: handoffDetail }));
       }
     } catch (err) {
       if (mySeq !== submitSeq.current) return;
-      inflightKey.current = null;
       if (err instanceof Mvp2ApiError) {
         setSubmitErrorRequestId(err.requestId);
         setSubmitErrorKind(err.code === 'invalid_response' ? 'contract' : err.status === 400 ? 'condition' : 'http');
@@ -336,6 +332,8 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         setSubmitErrorMessage('结果获取失败，请检查网络连接后手动重试。');
       }
       setSubmitStatus('error');
+    } finally {
+      if (mySeq === submitSeq.current) activeSelectionKey.current = null;
     }
   };
 
@@ -787,15 +785,14 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
             <button
               type="submit"
-              disabled={submitStatus === 'submitting'}
-              className="w-full py-2.5 rounded-xl bg-[#bd4a2f] hover:bg-[#a63f27] disabled:opacity-60 text-white text-xs font-bold transition shadow-xs"
+              className="w-full py-2.5 rounded-xl bg-[#bd4a2f] hover:bg-[#a63f27] text-white text-xs font-bold transition shadow-xs"
             >
-              {submitStatus === 'submitting' ? '正在按规则筛选…' : '提交选餐条件（堂食规则筛选）'}
+              提交选餐条件（堂食规则筛选）
             </button>
           </form>
 
           {/* Handoff Result / Error Preview Box (M01 <-> M03) */}
-          {lastSubmittedPayload && (
+          {lastSubmission && lastSubmittedPayload && (
             <div className="rounded-xl border border-[#dce3d0] bg-white p-4 space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-[#253a32]">M01 → M02 已交接条件摘要</span>
@@ -836,7 +833,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => executeSelectionSubmit(lastSubmittedPayload)}
+                      onClick={() => executeSelectionSubmit(lastSubmission)}
                       className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700"
                     >
                       用原条件手动重试

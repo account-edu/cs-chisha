@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronRight, Clock, Loader2, RefreshCw, XCircle, Archive, AlertTriangle } from 'lucide-react';
 import {
   decideMenuReview, listMenuReviews, formatFen, MEAL_LABELS, SUPPLY_LABELS, MenuReviewError,
@@ -25,64 +25,107 @@ export const AdminMenuReviewPanel: React.FC = () => {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [results, setResults] = useState<Array<{ id: string; name: string; ok: boolean; message: string }>>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reasonFor, setReasonFor] = useState<{ id: string; decision: MenuReviewDecision } | null>(null);
   const [reason, setReason] = useState('');
+  const loadSequence = useRef(0);
+  const acting = useRef(false);
 
   const load = useCallback(async (targetStatus: MenuReviewStatus, targetCursor: string | null) => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError('');
     try {
       const page = await listMenuReviews({ status: targetStatus, cursor: targetCursor, limit: 20 });
+      if (sequence !== loadSequence.current) return;
       setItems(page.items);
       setNextCursor(page.nextCursor);
     } catch (caught) {
+      if (sequence !== loadSequence.current) return;
       const message = caught instanceof MenuReviewError ? caught.message : '核验队列加载失败。';
       setError(message);
       setItems([]);
       setNextCursor(null);
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void load(status, cursor); }, [load, status, cursor]);
+  useEffect(() => {
+    setSelected(new Set());
+    setReasonFor(null);
+    void load(status, cursor);
+    return () => { loadSequence.current++; };
+  }, [load, status, cursor]);
 
   const pendingCount = useMemo(() => (status === 'pending' ? items.length : 0), [items, status]);
 
-  const applyDecision = async (item: MenuReviewItem, decision: MenuReviewDecision, note: string | null) => {
-    setBusyId(item.id);
-    setError('');
-    setNotice('');
+  const applyDecisions = async (targetItems: MenuReviewItem[], decision: MenuReviewDecision, note: string | null) => {
+    if (acting.current || loading || !targetItems.length) return;
+    acting.current = true;
+    setBusyId(targetItems.length === 1 ? targetItems[0].id : 'bulk');
+    setResults([]);
+    const outcomes: typeof results = [];
+    let reload = false;
     try {
-      const result = await decideMenuReview(item.id, { revision: item.revision, decision, reason: note });
-      setNotice(`${item.fields.name || '该规格'} 已${decision === 'approve' ? '通过' : decision === 'reject' ? '驳回' : '停用'}，目录版本 ${result.catalogRevision}。`);
-      setReasonFor(null);
-      setReason('');
-      await load(status, cursor);
-    } catch (caught) {
-      if (caught instanceof MenuReviewError && caught.status === 409) {
-        setError('该记录已被其他人处理，列表已刷新，请重新核对。');
-        await load(status, cursor);
-      } else if (caught instanceof MenuReviewError && caught.status === 422 && caught.details.length) {
-        setError(caught.message + ' ' + caught.details.map(detail => `${detail.field}：${detail.reason}`).join('；'));
-      } else {
-        setError(caught instanceof MenuReviewError ? caught.message : '核验操作失败。');
+      for (const item of targetItems) {
+        const name = item.fields.name || '该规格';
+        try {
+          const result = await decideMenuReview(item.id, { revision: item.revision, decision, reason: note });
+          const action = { approve: '通过', reject: '驳回', archive: '停用' }[decision];
+          outcomes.push({ id: item.id, name, ok: true, message: `已${action}，目录版本 ${result.catalogRevision}。` });
+          reload = true;
+        } catch (caught) {
+          let message = caught instanceof MenuReviewError ? caught.message : '核验操作失败。';
+          if (caught instanceof MenuReviewError && caught.status === 409) {
+            message += ' 请查看最新记录并重新审阅。';
+            reload = true;
+          } else if (caught instanceof MenuReviewError && caught.details.length) {
+            message += ' ' + caught.details.map(detail => `${detail.field}：${detail.reason}`).join('；');
+          }
+          outcomes.push({ id: item.id, name, ok: false, message });
+        }
+      }
+      setResults(outcomes);
+      setSelected(new Set());
+      if (reload) {
+        setReasonFor(null);
+        setReason('');
+        setCursorStack([]);
+        if (cursor) setCursor(null);
+        else await load(status, null);
       }
     } finally {
+      acting.current = false;
       setBusyId(null);
     }
   };
 
+  const applyDecision = (item: MenuReviewItem, action: MenuReviewDecision, note: string | null) =>
+    applyDecisions([item], action, note);
+
   const renderItem = (item: MenuReviewItem) => {
     const fields = item.fields;
-    const busy = busyId === item.id;
+    const busy = busyId !== null || loading;
     return (
       <div key={item.id} className="border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
+              {item.status === 'pending' && (
+                <input type="checkbox" aria-label={`选中 ${fields.name || item.id}`}
+                  disabled={busy} checked={selected.has(item.id)} onChange={event => {
+                    const checked = event.target.checked;
+                    setSelected(previous => {
+                      const next = new Set(previous);
+                      if (checked) next.add(item.id);
+                      else next.delete(item.id);
+                      return next;
+                    });
+                  }} />
+              )}
               <span className="font-semibold text-slate-900">{fields.name || '（未命名菜品）'}</span>
               {fields.spec ? <span className="text-xs text-slate-500">{fields.spec}</span> : null}
               {item.changes.length ? (
@@ -185,7 +228,7 @@ export const AdminMenuReviewPanel: React.FC = () => {
         </div>
         <button
           onClick={() => void load(status, cursor)}
-          disabled={loading}
+          disabled={loading || busyId !== null}
           className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-600"
         >
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} /> 刷新
@@ -196,6 +239,7 @@ export const AdminMenuReviewPanel: React.FC = () => {
         {STATUS_TABS.map(tab => (
           <button
             key={tab.value}
+            disabled={busyId !== null}
             onClick={() => { setStatus(tab.value); setCursor(null); setCursorStack([]); }}
             className={`px-3 py-1.5 text-xs rounded-lg border ${
               status === tab.value ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-600'
@@ -207,11 +251,22 @@ export const AdminMenuReviewPanel: React.FC = () => {
         ))}
       </div>
 
-      {notice ? (
-        <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
-          <CheckCircle2 className="w-3.5 h-3.5" /> {notice}
-        </div>
-      ) : null}
+      {status === 'pending' && items.length > 0 && (
+        <button type="button" disabled={!selected.size || loading || busyId !== null}
+          className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs disabled:opacity-40"
+          onClick={() => void applyDecisions(items.filter(item => selected.has(item.id)), 'approve', null)}>
+          通过选中菜品（{selected.size}）
+        </button>
+      )}
+      {results.length > 0 && (
+        <ul aria-label="逐项核验结果" aria-live="polite" className="space-y-1">
+          {results.map(result => (
+            <li key={result.id} className={result.ok ? 'text-xs text-emerald-700' : 'text-xs text-rose-700'}>
+              {result.name} · {result.message}
+            </li>
+          ))}
+        </ul>
+      )}
       {error ? (
         <div className="flex items-center gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
           <AlertTriangle className="w-3.5 h-3.5" /> {error}
