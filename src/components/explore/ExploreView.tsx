@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StallCard } from './StallCard';
 import { CampusMapBrowser } from './CampusMapBrowser';
-import { Search, SlidersHorizontal, Sparkles, ArrowRight, Map, Rows3, Plus, Heart, MapPin, Dice5 } from 'lucide-react';
+import { FormalCatalogPanel } from './FormalCatalogPanel';
+import { Search, SlidersHorizontal, Sparkles, ArrowRight, Map, Rows3, Plus, Heart, MapPin, Dice5, FileCheck2 } from 'lucide-react';
 
 interface ExploreViewProps {
   searchQuery: string;
@@ -87,6 +88,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'popular'>('popular');
   const [selectedTag, setSelectedTag] = useState('全部');
   const [favorites, setFavorites] = useState<Set<string>>(new Set(['canteen-ziteng']));
+  const [showFormalCatalog, setShowFormalCatalog] = useState<boolean>(true);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -234,12 +236,27 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           <Rows3 className="w-3.5 h-3.5" /> 全部窗口清单 ({resultStalls.length})
         </button>
         <button
+          onClick={() => setShowFormalCatalog((prev) => !prev)}
+          className={`px-4 py-3 -mb-px border-b-2 text-xs font-bold flex items-center gap-2 transition ${
+            showFormalCatalog ? 'border-[#bd4a2f] text-[#bd4a2f]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
+          }`}
+        >
+          <FileCheck2 className="w-3.5 h-3.5" /> M01 已核验目录与选餐
+        </button>
+        <button
           onClick={() => setIsContributeModalOpen(true)}
           className="ml-auto mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#234d40] hover:bg-[#eaf0e5] transition border border-[#d6deca]"
         >
           <Plus className="w-3.5 h-3.5" /> 投稿菜品
         </button>
       </div>
+
+      {showFormalCatalog && (
+        <FormalCatalogPanel
+          campusId={selectedCampus.id}
+          stalls={filteredStalls.map((s) => ({ id: s.id, name: s.name, areaId: s.areaId, areaName: s.areaName }))}
+        />
+      )}
 
       {/* View 1: 4317 Canteens Directory with Right Rail */}
       {view === 'canteens' && (
