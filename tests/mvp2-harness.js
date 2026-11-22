@@ -2,6 +2,7 @@
 // Mirrors the verified backend fixture in tests/menu.test.js but adds clock control,
 // storage failure injection and a real process-restart helper.
 import assert from 'node:assert/strict';
+import { randomInt } from 'node:crypto';
 import { once } from 'node:events';
 import maps from '../src/mock/maps.json' with { type: 'json' };
 import { createApplication } from '../server/app.js';
@@ -60,8 +61,16 @@ export async function start(t, options = {}) {
         },
       },
     });
-    app.listen(0, '127.0.0.1');
-    await once(app, 'listening');
+    // Use unblocked HTTP ports even when the Windows ephemeral range includes Fetch-blocked ports.
+    for (let attempt = 0; ; attempt++) {
+      app.listen(randomInt(49152, 60000), '127.0.0.1');
+      try {
+        await once(app, 'listening');
+        break;
+      } catch (error) {
+        if (error.code !== 'EADDRINUSE' || attempt === 4) throw error;
+      }
+    }
     t.after(() => { app.closeAllConnections(); return new Promise(resolve => app.close(resolve)); });
     return 'http://127.0.0.1:' + app.address().port;
   }

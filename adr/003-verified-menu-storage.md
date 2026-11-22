@@ -5,6 +5,10 @@
 - 评审人：小组负责人及 M01／M02 维护人（待确认签署）
 - 工单：[#20](https://github.com/account-edu/cs-chisha/issues/20)
 
+## MVP2 已批准的录入口径
+
+以下 ADR 正文保留第 8 周的规划依据。MVP2 采集采用[单表九栏](../docs/data/menu-workbook-format.md)，每个已发布规格快照保存一个已核验堂食价及其来源。双渠道和同规格多报价仍待单独评审。与 [#36](https://github.com/account-edu/cs-chisha/issues/36) 对应的本轮探针验证堂食价、来源和核验时间重启回读、预算边界、演练数据隔离及损坏副本恢复，执行依据为[现行契约](../spec/mvp2/contracts.md)。
+
 ## 背景
 
 M01 要展示有来源的菜单，M02 要用同一目录版本筛选，并能说明用的哪一条堂食报价。同一规格可能有堂食与外卖两种价格，今天写入的旧报价也可能失效。目前桌面端用 Node 和本机 JSON；已有后台的单个 `price` 字段不足以直接作为核验报价。课程验收目标是奉贤单机闭环；公开试点已另有 SQLite 支撑的 Durable Object，不是本 ADR 要迁移的存储。

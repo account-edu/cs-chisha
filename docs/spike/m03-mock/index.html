@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>M03 响应契约 Mock 探针</title>
+<style>
+  :root { color-scheme: light; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 16px 20px 60px; background: #f6f6f4; color: #1c1c1a; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  .sub { font-size: 12px; color: #6b6b66; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+  .panel { background: #fff; border: 1px solid #dcdcd6; border-radius: 10px; padding: 12px; }
+  .panel h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: #33332f; }
+  button { display: block; width: 100%; text-align: left; font-size: 12px; padding: 7px 9px; margin-bottom: 6px;
+    border: 1px solid #d3d3cc; background: #fbfbf9; border-radius: 7px; cursor: pointer; color: #1c1c1a; }
+  button:hover { background: #f0f0eb; }
+  button.primary { border-color: #1f6feb; background: #eaf1fd; }
+  .cond { font-size: 12px; line-height: 1.7; background: #fbfbf9; border: 1px dashed #cfcfc8; border-radius: 8px; padding: 8px 10px; }
+  .cond b { font-weight: 600; }
+  #stage { min-height: 210px; }
+  .state { font-size: 13px; }
+  .state.empty { color: #44443f; }
+  .state.fail { color: #a32d2d; }
+  .card { border: 1px solid #dcdcd6; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+  .card .name { font-size: 14px; font-weight: 600; }
+  .card .spec { font-size: 12px; color: #6b6b66; margin-left: 6px; }
+  .card dl { display: grid; grid-template-columns: 64px 1fr; gap: 2px 8px; margin: 8px 0 0; font-size: 12px; }
+  .card dt { color: #6b6b66; }
+  .card dd { margin: 0; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #fdf0d5; color: #854f0b; }
+  .meta { font-size: 11px; color: #84847e; margin-top: 10px; }
+  .log { font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.6; max-height: 220px; overflow: auto;
+    background: #fbfbf9; border: 1px solid #e2e2dc; border-radius: 8px; padding: 8px; }
+  .log div { white-space: pre-wrap; }
+  .cnt { font-size: 12px; font-weight: 600; color: #1f6feb; }
+  .row { display: flex; gap: 8px; }
+  .row button { margin-bottom: 0; }
+</style>
+</head>
+<body>
+<h1>M03 响应契约 Mock 探针</h1>
+<div class="sub">依据 spec/module-03-result.md 与 spec/mvp2/contracts.md。页面只做状态机渲染，不连真实后端。</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>固定提交条件</h2>
+    <div class="cond">
+      campusId = <b>shnu-fengxian</b><br />
+      mealType = <b>lunch</b><br />
+      budgetMaxFen = <b>1500</b><br />
+      dietaryConstraints = <b>unparsed「不吃香菜吧大概」</b>
+    </div>
+
+    <h2 style="margin-top:14px">P2-1 matched</h2>
+    <button data-act="p21">matched · 一条 1500 分 · 供应 unknown</button>
+
+    <h2 style="margin-top:14px">P2-2 五种 empty</h2>
+    <button data-act="p22-catalog_empty">empty / catalog_empty</button>
+    <button data-act="p22-no_match">empty / no_match</button>
+    <button data-act="p22-over_budget">empty / over_budget</button>
+    <button data-act="p22-no_supply">empty / no_supply</button>
+    <button data-act="p22-evidence_insufficient">empty / evidence_insufficient</button>
+
+    <h2 style="margin-top:14px">P2-3 错误与重试</h2>
+    <button data-act="p23-400">400 invalid_condition</button>
+    <button data-act="p23-500">500 server_error</button>
+    <button data-act="p23-net">网络中断</button>
+
+    <h2 style="margin-top:14px">P2-4 契约冲突</h2>
+    <button data-act="p24-candidates">empty 却带候选</button>
+    <button data-act="p24-unknown">未知原因码</button>
+    <button data-act="p24-demo">正式候选 isDemo=true</button>
+    <button data-act="p24-nocheck">缺 price.checkedAt</button>
+
+    <h2 style="margin-top:14px">P2-5 并发与乱序</h2>
+    <button data-act="p25-dup">同条件重复提交</button>
+    <button data-act="p25-order">旧慢新快（旧请求后到）</button>
+
+    <h2 style="margin-top:14px">观测</h2>
+    <div>请求计数：<span class="cnt" id="count">0</span></div>
+    <div class="row" style="margin-top:8px">
+      <button data-act="clear">清空日志</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>结果区（M03）</h2>
+    <div id="stage"><div class="state">尚未提交。</div></div>
+    <h2 style="margin-top:14px">请求日志</h2>
+    <div class="log" id="log"></div>
+    <div class="meta">本页仅用于探针取证；正式实现见 #53。</div>
+  </div>
+</div>
+
+<script>
+const condition = { campusId: 'shnu-fengxian', mealType: 'lunch', budgetMaxFen: 1500, dietaryConstraints: [{ kind: 'unparsed', label: '不吃香菜吧大概' }] };
+const EMPTY_TEXT = {
+  catalog_empty: '暂无已核验菜品',
+  no_match: '没有符合条件的菜品',
+  over_budget: '预算内没有菜品',
+  no_supply: '该餐次没有符合条件的可用菜品',
+  evidence_insufficient: '证据不足，无法确认符合所填忌口'
+};
+const KNOWN_REASONS = new Set(Object.keys(EMPTY_TEXT));
+
+let requestCount = 0;
+let seq = 0;
+let lastCondition = null;
+let inflightKey = null;
+let latestRequestSeq = 0;
+const logLines = [];
+
+const $stage = document.getElementById('stage');
+const $log = document.getElementById('log');
+const $count = document.getElementById('count');
+
+function log(line) {
+  logLines.push(line);
+  $log.innerHTML = logLines.map(l => '<div>' + l.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '</div>').join('');
+  $log.scrollTop = $log.scrollHeight;
+}
+
+function bump(key) {
+  requestCount += 1;
+  $count.textContent = String(requestCount);
+  seq += 1;
+  latestRequestSeq = seq;
+  log('#' + seq + ' 请求发出 ' + key + ' | 条件 ' + JSON.stringify(condition.mealType) + '/' + condition.budgetMaxFen + '分');
+  return seq;
+}
+
+function snapshot(overrides = {}) {
+  return Object.assign({
+    dishId: 'dish-congee-01',
+    specId: 'dish-congee-01',
+    parentDishId: 'dish-congee-01',
+    name: '皮蛋瘦肉粥',
+    spec: '大碗',
+    canteenName: '紫藤苑',
+    stallName: '二楼粥品窗口',
+    isDemo: false,
+    price: {
+      priceId: 'price-01',
+      amountFen: 1500,
+      channel: 'dine_in',
+      source: '现场菜单照片（2026-11-22）',
+      sourceType: 'onsite_menu',
+      checkedAt: '2026-11-22',
+      evidenceIds: ['ev-01']
+    },
+    supply: { status: 'unknown' }
+  }, overrides);
+}
+
+function ok(result, extra = {}) {
+  return Object.assign({ requestId: 'mock-' + seq, catalogRevision: 'rev7', aiMode: 'rules', fallbackReason: null, result }, extra);
+}
+
+function renderResp(resp) {
+  const result = resp.result;
+  if (result.status === 'matched') {
+    const head = '<div class="state">为你找到 ' + result.candidates.length + ' 个候选</div>';
+    const cards = result.candidates.map(c => {
+      const price = c.price || {};
+      const supply = c.supply && c.supply.status === 'unknown' ? '<span class="tag">供应待确认</span>' : '';
+      return '<div class="card">' +
+        '<div><span class="name">' + c.name + '</span><span class="spec">' + (c.spec || '') + '</span> ' + supply + '</div>' +
+        '<dl>' +
+        '<dt>食堂窗口</dt><dd>' + c.canteenName + ' · ' + c.stallName + '</dd>' +
+        '<dt>价格</dt><dd>' + (price.amountFen / 100).toFixed(2) + ' 元 · ' + (price.channel === 'dine_in' ? '堂食价' : price.channel) + '</dd>' +
+        '<dt>来源</dt><dd>' + price.source + '（' + price.sourceType + '）</dd>' +
+        '<dt>核验日</dt><dd>' + price.checkedAt + '</dd>' +
+        '</dl></div>';
+    }).join('');
+    $stage.innerHTML = head + cards;
+    return;
+  }
+  const text = EMPTY_TEXT[result.reasonCode];
+  $stage.innerHTML = '<div class="state empty">' + text + '</div><div class="meta">原因码 ' + result.reasonCode + ' · 条件已保留，可修改</div>';
+}
+
+function renderFailure(kind, detail) {
+  $stage.innerHTML = '<div class="state fail">' + kind + '</div><div class="meta">' + detail + ' · 原条件保留，可手动重试</div>' +
+    '<div class="row" style="margin-top:10px"><button data-act="retry" class="primary">重试</button></div>';
+}
+
+function contractViolation(reason) {
+  renderFailure('结果获取失败', '契约冲突：' + reason);
+  log('   契约冲突 -> ' + reason + '，整次失败，不展示候选');
+}
+
+function handle(body) {
+  const r = body.result;
+  if (!r || !r.status) return contractViolation('缺少 result.status');
+  if (r.status === 'matched') {
+    if (!Array.isArray(r.candidates) || r.candidates.length < 1 || r.candidates.length > 3) return contractViolation('matched 候选数量非法');
+    if (r.reasonCode !== null) return contractViolation('matched 带 reasonCode');
+    if (r.candidates.some(c => c.isDemo === true)) return contractViolation('正式响应混入 isDemo=true');
+    if (r.candidates.some(c => !c.price || !c.price.checkedAt)) return contractViolation('缺 price.checkedAt');
+    if (r.candidates.some(c => !c.price || c.price.channel !== 'dine_in')) return contractViolation('价格渠道不是堂食');
+    return renderResp(body);
+  }
+  if (r.status === 'empty') {
+    if (!Array.isArray(r.candidates) || r.candidates.length !== 0) return contractViolation('empty 却带候选');
+    if (!KNOWN_REASONS.has(r.reasonCode)) return contractViolation('未知原因码 ' + r.reasonCode);
+    return renderResp(body);
+  }
+  return contractViolation('未知 status ' + r.status);
+}
+
+function submit(responder, key) {
+  const k = key || JSON.stringify(condition);
+  if (k === inflightKey) { log('   同条件已在途，合并为一次请求'); return; }
+  inflightKey = k;
+  const mySeq = bump(k === JSON.stringify(condition) ? '默认条件' : k);
+  Promise.resolve(responder(mySeq)).then(out => {
+    inflightKey = null;
+    if (out === 'NETWORK') { renderFailure('结果获取失败', '网络中断'); return; }
+    if (out === 400) { renderFailure('条件有误', '定位到预算字段：budgetMaxFen 必须是 100–20000 的整数分'); return; }
+    if (out === 500) { renderFailure('结果获取失败', '服务端错误 server_error'); return; }
+    if (mySeq !== latestRequestSeq) { log('   #' + mySeq + ' 迟到，已丢弃，保留 #' + latestRequestSeq); return; }
+    handle(out);
+  });
+}
+
+document.addEventListener('click', ev => {
+  const act = ev.target.dataset.act;
+  if (!act) return;
+  if (act === 'clear') { logLines.length = 0; $log.innerHTML = ''; requestCount = 0; $count.textContent = '0'; seq = 0; latestRequestSeq = 0; return; }
+  if (act === 'retry') { submit(() => ok({ status: 'matched', candidates: [snapshot()], reasonCode: null })); return; }
+
+  if (act === 'p21') submit(() => ok({ status: 'matched', candidates: [snapshot()], reasonCode: null }));
+
+  if (act.startsWith('p22-')) {
+    const reason = act.slice(4);
+    submit(() => ok({ status: 'empty', candidates: [], reasonCode: reason }));
+  }
+
+  if (act === 'p23-400') submit(() => 400);
+  if (act === 'p23-500') submit(() => 500);
+  if (act === 'p23-net') submit(() => 'NETWORK');
+
+  if (act === 'p24-candidates') submit(() => ok({ status: 'empty', candidates: [snapshot()], reasonCode: 'no_match' }));
+  if (act === 'p24-unknown') submit(() => ok({ status: 'empty', candidates: [], reasonCode: 'tomorrow_maybe' }));
+  if (act === 'p24-demo') submit(() => ok({ status: 'matched', candidates: [snapshot({ isDemo: true })], reasonCode: null }));
+  if (act === 'p24-nocheck') {
+    const s = snapshot();
+    delete s.price.checkedAt;
+    submit(() => ok({ status: 'matched', candidates: [s], reasonCode: null }));
+  }
+
+  if (act === 'p25-dup') {
+    const key = JSON.stringify(condition);
+    submit(() => new Promise(r => setTimeout(() => r(ok({ status: 'matched', candidates: [snapshot()], reasonCode: null })), 400)), key);
+    setTimeout(() => submit(() => ok({ status: 'matched', candidates: [snapshot()], reasonCode: null }), key), 80);
+  }
+
+  if (act === 'p25-order') {
+    submit(() => new Promise(r => setTimeout(() => r(ok({ status: 'empty', candidates: [], reasonCode: 'over_budget' })), 900)), 'slow-old');
+    setTimeout(() => submit(() => ok({ status: 'matched', candidates: [snapshot()], reasonCode: null }), 'fast-new'), 120);
+  }
+});
+
+log('探针就绪。固定条件：奉贤/午餐/1500 分/一条 unparsed 忌口。');
+</script>
+</body>
+</html>

@@ -34,7 +34,7 @@
 
 补充材料：[共享交接契约](spec/mvp1-recommendation-contract.md) · [M01 冷启动记录](docs/test/cold-start-02.md) · [M03 冷启动记录](docs/test/cold-start-03.md)。
 
-MVP2 协作入口：[奉贤菜品表结构](docs/data/menu-workbook-format.md) · [空模板与填写指南](docs/data/menu-workbook-guide.md) · [导入、审核、目录与选餐接口](spec/mvp2/contracts.md)。
+MVP2 协作入口：[范围与模块规约](spec/mvp2/scope.md) · [奉贤菜品表结构](docs/data/menu-workbook-format.md) · [空模板与填写指南](docs/data/menu-workbook-guide.md) · [导入、审核、目录与选餐接口](spec/mvp2/contracts.md)。
 
 三次冷启动均用独立会话，仅提供对应模块 Spec 与中立问题。实际回答在各自题目覆盖的范围内符合预期。真实菜单与软件端到端流程仍待验收。
 
