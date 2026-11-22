@@ -19,12 +19,13 @@ import {
   MenuImportCommitResponse,
   MenuImportCounts,
   MenuImportDiffItem,
+  menuWorkbookVersion,
   previewMenuWorkbookImport,
 } from '../../services/adminMenuImport';
 
 export const AdminMenuImportPanel: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [schemaVersion] = useState<string>('menu.v1');
+  const schemaVersion = menuWorkbookVersion;
 
   // Preview state
   const [previewPhase, setPreviewPhase] = useState<
@@ -76,7 +77,7 @@ export const AdminMenuImportPanel: React.FC = () => {
   const runPreview = async () => {
     if (!selectedFile) {
       setPreviewPhase('error');
-      setPreviewMessage('请先选择一份 .xlsx 菜单采集工作簿（menu.v1）。');
+      setPreviewMessage('请先选择单表九栏的 .xlsx 菜品录入表。');
       return;
     }
 
@@ -204,7 +205,7 @@ export const AdminMenuImportPanel: React.FC = () => {
               <span>M04 菜单工作簿（.xlsx）批量导入预览与确认</span>
             </h3>
             <p className="mt-1 text-slate-500">
-              先执行只读预览检查 12 张工作表差异、阻断错误坐标与缺证据提醒；确认后整批原子写入待核验区（pending），不会直接公开。
+              预览单表九栏的菜品变更和错误位置。确认后整批进入待核验区，逐道审核后公开。
             </p>
           </div>
           <span className="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-[11px] text-slate-700">
@@ -229,6 +230,7 @@ export const AdminMenuImportPanel: React.FC = () => {
               type="file"
               aria-label="选择菜单采集工作簿(.xlsx)"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              disabled={previewPhase === 'loading' || commitPhase === 'committing'}
               onChange={handleFileChange}
               className="hidden"
             />
@@ -236,7 +238,7 @@ export const AdminMenuImportPanel: React.FC = () => {
 
           <button
             type="button"
-            disabled={!selectedFile || previewPhase === 'loading'}
+            disabled={!selectedFile || previewPhase === 'loading' || commitPhase === 'committing'}
             onClick={runPreview}
             className="px-5 py-3 rounded-xl bg-[#234b39] hover:bg-[#193b2c] disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-1.5 shrink-0"
           >
@@ -349,36 +351,39 @@ export const AdminMenuImportPanel: React.FC = () => {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
-                      <th className="py-2 px-3 font-bold">工作表</th>
-                      <th className="py-2 px-3 font-bold">对象类型 / 编码</th>
+                      <th className="py-2 px-3 font-bold">Excel 行号</th>
+                      <th className="py-2 px-3 font-bold">菜品</th>
                       <th className="py-2 px-3 font-bold">操作</th>
                       <th className="py-2 px-3 font-bold">字段变更（旧值 → 新值）</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {diffs.map((d, idx) => (
-                      <tr key={`${d.entityId}-${idx}`}>
-                        <td className="py-2 px-3 font-semibold text-slate-800">{d.sheet}</td>
+                    {diffs.map((d) => (
+                      <tr key={d.row}>
+                        <td className="py-2 px-3 font-semibold text-slate-800">{d.row}</td>
                         <td className="py-2 px-3 font-mono text-slate-700">
-                          {d.entityType}:{d.entityId}
+                          {String(d.after.name || d.dishId || '新菜品')}
                         </td>
                         <td className="py-2 px-3">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              d.action === 'create'
+                              d.action === 'created'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : 'bg-blue-100 text-blue-800'
                             }`}
                           >
-                            {d.action === 'create' ? '新增' : '更新'}
+                            {{ created: '新增', updated: '更新', unchanged: '无变化' }[d.action]}
                           </span>
                         </td>
                         <td className="py-2 px-3 space-y-1">
-                          {d.changes.map((ch) => (
-                            <div key={ch.field} className="font-mono text-[11px]">
-                              <span className="font-semibold text-slate-700">{ch.field}</span>:{' '}
-                              <span className="text-slate-400 line-through">{ch.before ?? '∅'}</span> →{' '}
-                              <span className="text-emerald-700 font-bold">{ch.after ?? '保持旧值/unknown'}</span>
+                          {d.changes.map((field) => (
+                            <div key={field} className="font-mono text-[11px]">
+                              <span className="font-semibold text-slate-700">{{
+                                name: '菜名', spec: '规格', priceFen: '堂食价（分）', supplyStatus: '供应状态',
+                                mealTypes: '餐次', source: '来源说明',
+                              }[field] || field}</span>{' '}
+                              <span className="text-slate-400 line-through">{String(d.before?.[field] ?? '空白')}</span> →{' '}
+                              <span className="text-emerald-700 font-bold">{String(d.after[field] ?? '空白')}</span>
                             </div>
                           ))}
                         </td>
@@ -529,11 +534,11 @@ export const AdminMenuImportPanel: React.FC = () => {
                 批次号: {batchDetail.batchId}
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
-                状态: {batchDetail.state === 'pending' ? '待核验 (pending)' : '已完成核验 (completed)'}
+                状态: {batchDetail.state === 'pending' ? '待核验' : '已完成核验'}
               </span>
             </div>
             <p className="text-slate-600">创建时间: {batchDetail.createdAt || '已记录'}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <div className="rounded-lg bg-white p-2 border border-slate-200">
                 <span className="text-slate-400 block text-[10px]">导入新增</span>
                 <b className="text-sm text-slate-800">{batchDetail.counts.created}</b>
@@ -557,6 +562,10 @@ export const AdminMenuImportPanel: React.FC = () => {
               <div className="rounded-lg bg-rose-50 p-2 border border-rose-200">
                 <span className="text-rose-700 block text-[10px]">已驳回</span>
                 <b className="text-sm text-rose-900">{batchDetail.reviewSummary.rejected}</b>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-2 border border-slate-200">
+                <span className="text-slate-600 block text-[10px]">已停用</span>
+                <b className="text-sm text-slate-800">{batchDetail.reviewSummary.archived}</b>
               </div>
             </div>
           </div>

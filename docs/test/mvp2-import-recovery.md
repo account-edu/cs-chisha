@@ -2,7 +2,7 @@
 
 日期：2026-11-22
 任务：[#44 测试导入并发与失败恢复](https://github.com/account-edu/cs-chisha/issues/44)
-规约基线：[module-import.md](https://github.com/zhutao-coding/cs-chisha/blob/64e32ccc8bee708945cf86f22c15c89540488419/spec/mvp2/module-import.md)、[contracts.md](https://github.com/zhutao-coding/cs-chisha/blob/64e32ccc8bee708945cf86f22c15c89540488419/spec/mvp2/contracts.md)（提交 `64e32cc`）
+规约基线：[确认版表格](../data/menu-workbook-format.md)与[当前导入契约](../../spec/mvp2/contracts.md)（`menu.simple.v1`）
 代码基线：`zhutao-coding/cs-chisha` 的 `feat/mvp2-backend`（提交 `a56e3e1`），即 PR [#67](https://github.com/account-edu/cs-chisha/pull/67) 的代码
 环境：Windows 11、Node.js 24.21.0、`npm ci` 已安装依赖；独立内存存储，不写真实 `.data/`
 
@@ -18,11 +18,11 @@
 
 ## 注入点与数据环境
 
-- JSON 存储：由 `tests/mvp2-harness.js` 提供可替换的 `storage.load` / `storage.save`。`failSave()` 让保存抛错，触发 `server_error` 并回滚内存 `store`；`restart()` 重新构建应用并走一次 `load()`，等价于进程重启后从磁盘读回（用例不落真实文件）。
+- 模拟存储：由 `tests/mvp2-harness.js` 提供内存版 `storage.load` / `storage.save`。`failSave()` 让保存抛错，校验业务、审计和幂等记录一起回滚。`restart()` 创建应用实例并重新从模拟存储读回。
 - 隔离 DO：`wrangler dev --persist-to <临时目录>` 启动真实 Worker 与 Durable Object，`stop()`/`start()` 之间持久化保留。
 - 所有用例使用合成样本、固定时钟（`2026-11-21T04:00:00Z` 起），不涉及真实窗口菜单与个人数据。
 
-## 用例明细（JSON 存储）
+## 用例明细（模拟存储）
 
 自动测试文件：`tests/mvp2-import-recovery.test.js`
 
@@ -65,7 +65,7 @@ Cloud runtime: origin protection, upload, commit, approval, catalog and persiste
 
 ## 限制与未覆盖
 
-1. Worker 沙箱内没有存储失败注入缝隙，写失败回滚只在 JSON 存储用例中验证；DO 侧只验证了并发、冲突与重启后的持久化。
+1. 写失败回滚使用模拟存储验证。隔离 DO 覆盖并发、冲突与进程重启后的实际持久化。
 2. 本记录只覆盖 M04 导入确认链路；审核（M05）的权限与证据门槛见 #48 的测试文件。
 3. 未验证真实 5 MiB 文件与 1000 行上限在云端内存下的表现，属 #56 的干净安装与持久化测试范围。
 4. 测试依赖 PR #67 的代码；#67 合并前，本测试在其分支上执行，合并后在 `master` 复跑同一命令即可。

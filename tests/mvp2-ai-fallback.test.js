@@ -144,11 +144,11 @@ test('共享配额并发时只有一个请求真正调用模型', async t => {
 test('模型只收到预算内的合格候选，且结果最多三条', async t => {
   let seen = null;
   const mock = adapter(({ candidates }) => { seen = candidates; return candidates.map(item => item.specId); });
-  const rows = Array.from({ length: 30 }, (_, index) => dish('批量' + String(index).padStart(2, '0'), 10 + index * 0.5));
+  const rows = Array.from({ length: 31 }, (_, index) => dish('批量' + String(index).padStart(2, '0'), 10));
   const a = await seeded(t, mock, [...rows, dish('超预算', 30)]);
   const response = await a.select({ ...optIn, budgetMaxFen: 2000 }, a.user);
-  assert.ok(seen.length <= 30, '送入模型的候选不超过 30 条');
+  assert.equal(seen.length, 30, '31 道合格菜只送给模型前 30 条');
   assert.ok(seen.every(item => item.priceFen <= 2000), '送入模型的价格全部在预算内');
-  assert.ok(response.result.candidates.length <= 3, '返回最多三条');
+  assert.equal(response.result.candidates.length, 3, '模型成功时取前三条');
   assert.equal(new Set(ids(response.result.candidates)).size, response.result.candidates.length, '结果无重复规格');
 });

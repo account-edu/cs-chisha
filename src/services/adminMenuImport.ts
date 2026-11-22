@@ -1,4 +1,5 @@
 const apiBaseUrl = ((import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
+export const menuWorkbookVersion = 'menu.simple.v1';
 
 export interface MenuImportCounts {
   created: number;
@@ -6,24 +7,19 @@ export interface MenuImportCounts {
   unchanged: number;
 }
 
-export interface MenuImportFieldChange {
-  field: string;
-  before: string | null;
-  after: string | null;
-}
-
 export interface MenuImportDiffItem {
-  sheet: string;
-  entityType: string;
-  entityId: string;
-  action: 'create' | 'update';
-  changes: MenuImportFieldChange[];
+  row: number;
+  dishId: string | null;
+  action: 'created' | 'updated' | 'unchanged';
+  changes: string[];
+  before: Record<string, string | number | string[] | null> | null;
+  after: Record<string, string | number | string[] | null>;
 }
 
 export interface MenuImportCellIssue {
   sheet: string;
-  row: number;
-  column: string;
+  row: number | null;
+  column: string | null;
   code: string;
   message: string;
 }
@@ -67,12 +63,13 @@ export interface MenuImportReviewSummary {
   pending: number;
   approved: number;
   rejected: number;
+  archived: number;
 }
 
 export interface MenuImportBatchDetail {
   requestId?: string;
   batchId: string;
-  state: 'pending' | 'completed';
+  state: 'pending' | 'reviewed';
   createdAt: string;
   counts: MenuImportCounts;
   reviewSummary: MenuImportReviewSummary;
@@ -111,6 +108,21 @@ export function createIdempotencyKeyForPreview(previewId: string, baseRevision: 
   return `m04-commit-${previewId.trim()}-${baseRevision.trim()}`;
 }
 
+function hasCounts(value: unknown): value is MenuImportCounts {
+  return !!value && typeof value === 'object' &&
+    ['created', 'updated', 'unchanged'].every(key => {
+      const count = (value as Record<string, number>)[key];
+      return Number.isSafeInteger(count) && count >= 0;
+    });
+}
+
+function invalidPayload(requestId: string | null, retry = false) {
+  return new MenuImportApiError({
+    status: 502, code: 'invalid_response', requestId, canRetryWithSameKey: retry,
+    message: '导入服务返回的数据格式异常，请重试。',
+  });
+}
+
 export async function previewMenuWorkbookImport(
   file: File | Blob,
   options?: {
@@ -120,7 +132,7 @@ export async function previewMenuWorkbookImport(
   }
 ): Promise<MenuImportPreviewResult> {
   const fetchImpl = options?.fetchImpl ?? fetch;
-  const schemaVersion = options?.schemaVersion ?? 'menu.v1';
+  const schemaVersion = options?.schemaVersion ?? menuWorkbookVersion;
   const fileName =
     options?.fileName ?? (typeof (file as File).name === 'string' ? (file as File).name : 'menu.xlsx');
 
@@ -128,7 +140,7 @@ export async function previewMenuWorkbookImport(
     throw new MenuImportApiError({
       status: 415,
       code: 'unsupported_type',
-      message: '仅支持上传 .xlsx 格式的菜单采集工作簿（menu.v1）。',
+      message: '请上传单表九栏的 .xlsx 菜品录入表。',
     });
   }
 
@@ -145,7 +157,15 @@ export async function previewMenuWorkbookImport(
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   const requestId = typeof body?.requestId === 'string' ? body.requestId : null;
 
-  if (response.status === 200 && body) {
+  if (response.status === 200) {
+    if (!body || !requestId || typeof body.previewId !== 'string' || !body.previewId ||
+        typeof body.baseRevision !== 'string' || !body.baseRevision ||
+        typeof body.expiresAt !== 'string' || !Number.isFinite(Date.parse(body.expiresAt)) ||
+        !hasCounts(body.counts) || !Array.isArray(body.diffs) || !Array.isArray(body.errors) || !Array.isArray(body.warnings) ||
+        !body.diffs.every(item => item && Number.isSafeInteger(item.row) &&
+          ['created', 'updated', 'unchanged'].includes(item.action) &&
+          Array.isArray(item.changes) && item.changes.every((field: unknown) => typeof field === 'string') &&
+          item.after && typeof item.after === 'object')) throw invalidPayload(requestId);
     return {
       ok: true,
       status: 200,
@@ -153,7 +173,7 @@ export async function previewMenuWorkbookImport(
       previewId: String(body.previewId || ''),
       baseRevision: String(body.baseRevision || ''),
       expiresAt: String(body.expiresAt || ''),
-      counts: (body.counts as MenuImportCounts) || { created: 0, updated: 0, unchanged: 0 },
+      counts: body.counts,
       diffs: Array.isArray(body.diffs) ? (body.diffs as MenuImportDiffItem[]) : [],
       errors: Array.isArray(body.errors) ? (body.errors as MenuImportCellIssue[]) : [],
       warnings: Array.isArray(body.warnings) ? (body.warnings as MenuImportCellIssue[]) : [],
@@ -200,7 +220,7 @@ export async function previewMenuWorkbookImport(
       message:
         typeof body?.message === 'string'
           ? body.message
-          : '文件体积或总数据行数超出上限（限 5 MiB、5000 行、解压 50 MiB）。',
+          : '文件体积或总数据行数超出上限（限 5 MiB、1000 行、解压后 XML 12 MiB）。',
       requestId,
     });
   }
@@ -209,7 +229,7 @@ export async function previewMenuWorkbookImport(
     throw new MenuImportApiError({
       status: 415,
       code: 'unsupported_type',
-      message: typeof body?.message === 'string' ? body.message : '文件类型或格式版本不受支持（仅支持 .xlsx menu.v1）。',
+      message: typeof body?.message === 'string' ? body.message : '请使用单表九栏的 .xlsx 菜品录入表。',
       requestId,
     });
   }
@@ -237,6 +257,7 @@ export async function commitMenuWorkbookImport(
       `${apiBaseUrl}/api/admin/menu-imports/${encodeURIComponent(previewId)}/commit`,
       {
         method: 'POST',
+        signal: AbortSignal.timeout(15000),
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
@@ -261,12 +282,14 @@ export async function commitMenuWorkbookImport(
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   const requestId = typeof body?.requestId === 'string' ? body.requestId : null;
 
-  if ((response.status === 201 || response.status === 200) && body) {
+  if (response.status === 201 || response.status === 200) {
+    if (!body || !requestId || typeof body.batchId !== 'string' || !body.batchId ||
+        body.state !== 'pending' || !hasCounts(body.counts)) throw invalidPayload(requestId, true);
     return {
       requestId: requestId || '',
       batchId: String(body.batchId || ''),
       state: (body.state as 'pending') || 'pending',
-      counts: (body.counts as MenuImportCounts) || { created: 0, updated: 0, unchanged: 0 },
+      counts: body.counts,
       httpStatus: response.status as 200 | 201,
     };
   }
@@ -344,18 +367,19 @@ export async function getMenuImportBatch(
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   const requestId = typeof body?.requestId === 'string' ? body.requestId : null;
 
-  if (response.status === 200 && body) {
+  if (response.status === 200) {
+    const summary = body?.reviewSummary as Record<string, number> | undefined;
+    if (!body || body.batchId !== trimmed || (body.state !== 'pending' && body.state !== 'reviewed') ||
+        typeof body.createdAt !== 'string' || !Number.isFinite(Date.parse(body.createdAt)) ||
+        !hasCounts(body.counts) || !summary || !['pending', 'approved', 'rejected', 'archived'].every(key =>
+          Number.isSafeInteger(summary[key]) && summary[key] >= 0)) throw invalidPayload(requestId);
     return {
       requestId: requestId ?? undefined,
       batchId: String(body.batchId || trimmed),
-      state: (body.state as 'pending' | 'completed') || 'pending',
+      state: body.state,
       createdAt: String(body.createdAt || ''),
-      counts: (body.counts as MenuImportCounts) || { created: 0, updated: 0, unchanged: 0 },
-      reviewSummary: (body.reviewSummary as MenuImportReviewSummary) || {
-        pending: 0,
-        approved: 0,
-        rejected: 0,
-      },
+      counts: body.counts,
+      reviewSummary: { pending: summary.pending, approved: summary.approved, rejected: summary.rejected, archived: summary.archived },
     };
   }
 

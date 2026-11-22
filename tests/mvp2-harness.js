@@ -117,7 +117,15 @@ export async function start(t, options = {}) {
   async function publish(rows, cookie = admin) {
     const record = await preview(rows, 200, cookie);
     const batch = await commit(record, record.previewId, 201, cookie);
-    const items = (await list('', cookie)).items.filter(item => item.batchId === batch.batchId);
+    const items = [];
+    let cursor = null;
+    do {
+      const query = new URLSearchParams({ limit: '100' });
+      if (cursor) query.set('cursor', cursor);
+      const page = await list('?' + query, cookie);
+      items.push(...page.items.filter(item => item.batchId === batch.batchId));
+      cursor = page.nextCursor;
+    } while (cursor);
     for (const item of items) await decide(item, 'approve', null, cookie);
     return items;
   }

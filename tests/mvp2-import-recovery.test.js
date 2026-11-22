@@ -4,7 +4,7 @@
 //
 // 注入点说明：harness 的 storage.save / storage.load 是可替换实现，
 // 失败由 control.failSave / failLoad 触发；restart() 会重新走 storage.load 启动新的服务实例，
-// 等价于进程重启后从磁盘读回（本用例不写真实文件，全部使用内存中的独立存储）。
+// 这里使用独立内存存储模拟应用重新加载。实际进程重启后的持久化另由隔离 Worker 脚本验证。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dish, start } from './mvp2-harness.js';

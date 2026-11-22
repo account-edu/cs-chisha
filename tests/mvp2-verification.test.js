@@ -94,12 +94,14 @@ test('两位管理员并发审批同一修订：一次成功，另一次 409', a
     }),
   ]);
   assert.deepEqual(results.map(item => item.status).sort(), [200, 409]);
-  const winner = results.find(item => item.status === 200).payload;
-  assert.equal(winner.status, 'approved');
+  const winner = results.findIndex(item => item.status === 200);
+  assert.equal(results[winner].payload.status, 'approved');
   assert.equal((await a.api(catalogPath)).payload.items[0].priceFen, 1300, '只发布一次');
   const decided = a.store().menu.reviews.find(row => row.id === item.id);
-  assert.equal(decided.reviewer, winner.status === 'approved' ? decided.reviewer : null);
-  assert.ok(['test', 'test2'].includes(decided.reviewer), 'reviewer 由服务端会话决定');
+  assert.equal(decided.reviewer, ['test', 'test2'][winner], '审核人对应并发中实际成功的管理员');
+  const decisions = a.store().audit.filter(event => event.type === 'menu_review_decided');
+  assert.equal(decisions.length, 1);
+  assert.equal(decisions[0].actor, decided.reviewer);
 });
 
 test('客户端伪造的 reviewer 与 verified 字段被忽略', async t => {

@@ -48,17 +48,17 @@ test('堂食 1501 分对 1500 分预算返回 empty/over_budget（验收 #1）',
   assert.deepEqual(response.result.candidates, []);
 });
 
-test('只比较堂食常规价：外卖价不参与、不混算', async t => {
+test('单表只记录堂食价，16 元对 15 元预算返回超预算', async t => {
   const a = await start(t);
   // 工作簿只有「堂食价（元）」一列：写入 16.00 的菜，预算 1500 分必须判超预算。
-  await a.publish([dish('双渠道饭', 16)]);
+  await a.publish([dish('堂食饭', 16)]);
   assert.equal((await a.select()).result.reasonCode, 'over_budget');
   const [candidate] = (await a.select({ budgetMaxFen: 1600 })).result.candidates;
   assert.equal(candidate.price.channel, 'dine_in', '只有堂食渠道进入快照');
   assert.equal(candidate.price.amountFen, 1600);
 });
 
-test('冲突报价与无可比较价：重复身份被拒、未知价不参与比较', async t => {
+test('简版导入拦截重复规格，未知堂食价不参与比较', async t => {
   const a = await start(t);
   // 同一窗口、同菜名、同规格的第二次报价在导入预览即被拒，无法形成同一快照内的两条冲突价。
   const conflict = await a.preview([dish('黄焖鸡', 15), dish('黄焖鸡', 16)], 422);

@@ -422,6 +422,46 @@ async function parseMvp2Response<T>(response: Response): Promise<T> {
   return body as T;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const hasText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const validFen = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const validTimestamp = (value: unknown) => hasText(value) && Number.isFinite(Date.parse(value));
+const officialSource = (value: unknown) =>
+  ['onsite_menu', 'stall_declared', 'user_report', 'platform_menu', 'lab_report'].includes(String(value));
+const validSupply = (value: unknown) => ['available', 'unknown', 'sold_out', 'discontinued', 'closed'].includes(String(value));
+
+function invalidFormalResponse(requestId: unknown) {
+  return new Mvp2ApiError({
+    status: 502, code: 'invalid_response', requestId: hasText(requestId) ? requestId : null,
+    message: '服务返回的正式菜品数据有误，请手动重试。',
+  });
+}
+
+function isFormalCatalogItem(value: unknown, campusId: string): boolean {
+  if (!isRecord(value)) return false;
+  const item = value;
+  return item.campusId === campusId && item.dataStatus === 'verified' &&
+    hasText(item.dishId) && item.specId === item.dishId && hasText(item.parentDishId) &&
+    hasText(item.name) && typeof item.spec === 'string' &&
+    hasText(item.canteenId) && hasText(item.stallId) && validSupply(item.supplyStatus) &&
+    (item.priceFen === null ? item.priceChannel === null :
+      validFen(item.priceFen) && item.priceChannel === 'dine_in' &&
+      hasText(item.source) && officialSource(item.sourceType) && validTimestamp(item.checkedAt));
+}
+
+function isFormalCandidate(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.price) || !isRecord(value.supply)) return false;
+  const { price, supply } = value;
+  return value.isDemo === false && hasText(value.dishId) && value.specId === value.dishId &&
+    [value.parentDishId, value.name, value.canteenName, value.stallName].every(hasText) &&
+    typeof value.spec === 'string' && validFen(price.amountFen) && price.channel === 'dine_in' &&
+    hasText(price.priceId) && hasText(price.source) && officialSource(price.sourceType) && validTimestamp(price.checkedAt) &&
+    Array.isArray(price.evidenceIds) && price.evidenceIds.length > 0 && price.evidenceIds.every(hasText) &&
+    (supply.status === 'available' || supply.status === 'unknown');
+}
+
 export async function getFormalCatalog(
   query: FormalCatalogQuery,
   fetchImpl: typeof fetch = fetch
@@ -452,15 +492,14 @@ export async function getFormalCatalog(
   });
 
   const data = await parseMvp2Response<FormalCatalogResponse>(response);
-  // Filter out any non-verified or demo items defensively per M01 AC-08 / FR-02
-  const verifiedItems = Array.isArray(data.items)
-    ? data.items.filter((item) => !item.dataStatus || item.dataStatus === 'verified')
-    : [];
-
-  return {
-    ...data,
-    items: verifiedItems,
-  };
+  if (!hasText(data.requestId) || !hasText(data.catalogRevision) || data.campusId !== campusId ||
+      !Array.isArray(data.items) || !data.items.every(item => isFormalCatalogItem(item, campusId)) ||
+      (data.nextCursor !== null && !hasText(data.nextCursor)) ||
+      (data.items.length ? data.reasonCode !== null :
+        data.nextCursor !== null || !['catalog_empty', 'no_match'].includes(String(data.reasonCode)))) {
+    throw invalidFormalResponse(data.requestId);
+  }
+  return data;
 }
 
 export async function submitMvp2Recommendations(
@@ -474,5 +513,18 @@ export async function submitMvp2Recommendations(
     body: JSON.stringify(payload),
   });
 
-  return parseMvp2Response<Mvp2RecommendationResponse>(response);
+  const data = await parseMvp2Response<Mvp2RecommendationResponse>(response);
+  const result = data.result;
+  if (!hasText(data.requestId) || !hasText(data.catalogRevision) ||
+      (data.aiMode !== 'rules' && data.aiMode !== 'deepseek') || !isRecord(result) || !Array.isArray(result.candidates)) {
+    throw invalidFormalResponse(data.requestId);
+  }
+  const { candidates, reasonCode, status } = result;
+  const validEmpty = status === 'empty' && candidates.length === 0 &&
+    ['catalog_empty', 'no_match', 'over_budget', 'evidence_insufficient', 'no_supply'].includes(String(reasonCode));
+  const validMatches = status === 'matched' && reasonCode === null && candidates.length >= 1 && candidates.length <= 3 &&
+    candidates.every(candidate => isFormalCandidate(candidate) && candidate.price.amountFen <= payload.budgetMaxFen) &&
+    new Set(candidates.map(candidate => candidate.specId)).size === candidates.length;
+  if (!validEmpty && !validMatches) throw invalidFormalResponse(data.requestId);
+  return data;
 }

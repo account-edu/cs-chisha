@@ -53,7 +53,6 @@ const CANTEEN_OPTIONS = [
   { id: 'canteen-jingui', name: '金桂苑（含云餐厅）' },
   { id: 'canteen-yulan', name: '玉兰苑' },
   { id: 'canteen-haitang', name: '海棠苑' },
-  { id: 'shop-shida-xiaochu', name: '师大小厨' },
 ];
 
 const REASON_CODE_LABELS: Record<string, { title: string; desc: string }> = {
@@ -88,6 +87,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   const [canteenId, setCanteenId] = useState<string>('');
   const [stallId, setStallId] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
+  const [appliedKeyword, setAppliedKeyword] = useState('');
   const [cursor, setCursor] = useState<string | null>(null);
   const [cursorHistory, setCursorHistory] = useState<Array<string | null>>([]);
   const [limit] = useState<number>(20);
@@ -122,6 +122,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   const keywordInputRef = useRef<HTMLInputElement | null>(null);
   const budgetInputRef = useRef<HTMLInputElement | null>(null);
   const mealTypeSelectRef = useRef<HTMLSelectElement | null>(null);
+  const catalogRequest = useRef(0);
 
   const parsedDietaryPreview = useMemo(
     () => parseDietaryConstraintsInput(selectedDietaryCodes, customDietaryText),
@@ -156,6 +157,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
   const loadCatalog = useCallback(
     async (targetCursor: string | null, isRetryAfter409 = false) => {
+      const request = ++catalogRequest.current;
       setCatalogStatus('loading');
       setCatalogErrorMessage('');
       if (!isRetryAfter409) setCursorNotice('');
@@ -175,6 +177,8 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
           cursor: targetCursor,
           limit,
         });
+        if (request !== catalogRequest.current) return;
+        setAppliedKeyword(keyword.trim());
         setCatalogItems(res.items);
         setCatalogReasonCode(res.reasonCode);
         setCatalogRevision(res.catalogRevision ?? null);
@@ -183,6 +187,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         setCursor(targetCursor);
         setCatalogStatus('loaded');
       } catch (err) {
+        if (request !== catalogRequest.current) return;
         if (err instanceof Mvp2ApiError) {
           setCatalogRequestId(err.requestId);
           if (err.status === 400) {
@@ -214,7 +219,8 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
   useEffect(() => {
     loadCatalog(null);
-  }, [canteenId, stallId]);
+    return () => { catalogRequest.current++; };
+  }, [campusId, canteenId, stallId, limit]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,7 +229,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   };
 
   const handleNextPage = () => {
-    if (!nextCursor) return;
+    if (!nextCursor || keyword.trim() !== appliedKeyword) return;
     setCursorHistory((prev) => [...prev, cursor]);
     loadCatalog(nextCursor);
   };
@@ -611,7 +617,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                       返回首页
                     </button>
                   )}
-                  {nextCursor && (
+                  {nextCursor && keyword.trim() === appliedKeyword && (
                     <button
                       type="button"
                       onClick={handleNextPage}
