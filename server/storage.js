@@ -25,6 +25,16 @@ export function normalizeStore(data, seeds) {
     if (data[key] === undefined) data[key] = [];
     if (!Array.isArray(data[key])) throw new Error('数据集合格式无效：' + key);
   }
+  if (data.menu === undefined) data.menu = { revision: 0, catalogRevision: 0, batches: [], reviews: [], published: {} };
+  if (!data.menu || typeof data.menu !== 'object' || Array.isArray(data.menu)) {
+    throw new Error('菜单数据格式无效，未覆盖原文件');
+  }
+  const { revision, catalogRevision, batches, reviews, published } = data.menu;
+  if (![revision, catalogRevision].every(item => Number.isSafeInteger(item) && item >= 0) ||
+      !Array.isArray(batches) || !Array.isArray(reviews) || !published ||
+      typeof published !== 'object' || Array.isArray(published)) {
+    throw new Error('菜单数据格式无效，未覆盖原文件');
+  }
   // Only append missing places: preserve administrator edits and all existing windows.
   const seed = seeds['shnu-fengxian'];
   const map = data.maps['shnu-fengxian'];

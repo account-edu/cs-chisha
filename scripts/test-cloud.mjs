@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { menuForm } from '../tests/menu-fixtures.js';
 
 const tempRoot = path.resolve(tmpdir());
 const state = await mkdtemp(path.join(tempRoot, 'chisha-cloud-check-'));
@@ -42,11 +43,12 @@ async function stop() {
   await closed;
 }
 
-function request(route, { body, cookie, origin = base } = {}) {
-  const headers = { Origin: origin };
+function request(route, { body, cookie, origin = base, headers = {} } = {}) {
+  headers = { ...headers, Origin: origin };
   if (cookie) headers.Cookie = cookie;
-  if (body) headers['Content-Type'] = 'application/json';
-  return fetch(base + route, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body) });
+  const form = body instanceof FormData;
+  if (body && !form) headers['Content-Type'] = 'application/json';
+  return fetch(base + route, { method: body ? 'POST' : 'GET', headers, body: body && (form ? body : JSON.stringify(body)) });
 }
 
 try {
@@ -73,6 +75,27 @@ try {
     cookie, body: { name: 'Cloud test dish ' + price, price, imageUrl },
   })));
   for (const dish of dishes) assert.equal(dish.status, 201, await dish.clone().text());
+  const imports = '/api/admin/menu-imports/';
+  const menuReviews = '/api/admin/menu-reviews';
+  const publicCatalog = '/api/catalog?campusId=shnu-fengxian';
+  const previewResponse = await request(imports + 'preview', {
+    cookie, body: menuForm([['紫藤苑食堂', stall.name, 'Cloud verified dish', '小份', 12.5, '有供应', '午餐', '窗口价目牌']]),
+  });
+  assert.equal(previewResponse.status, 200, await previewResponse.clone().text());
+  const preview = await previewResponse.json();
+  const commitPath = imports + preview.previewId + '/commit';
+  const commitRequest = { cookie, headers: { 'Idempotency-Key': 'cloud-isolated' }, body: { baseRevision: preview.baseRevision } };
+  const committed = await request(commitPath, commitRequest);
+  assert.equal(committed.status, 201, await committed.clone().text());
+  const { batchId } = await committed.json();
+  assert.equal((await (await request(publicCatalog)).json()).reasonCode, 'catalog_empty');
+  const list = await request(menuReviews, { cookie });
+  assert.equal(list.status, 200, await list.clone().text());
+  const [review] = (await list.json()).items;
+  const approved = await request(menuReviews + '/dish/' + review.id + '/decisions', {
+    cookie, body: { revision: review.revision, decision: 'approve' },
+  });
+  assert.equal(approved.status, 200, await approved.clone().text());
   await stop();
   await start();
   const session = await request('/api/admin/session', { cookie });
@@ -82,10 +105,16 @@ try {
   const saved = (await catalog.json()).find(item => item.id === stall.id);
   assert.deepEqual(saved?.dishes.map(dish => dish.price).sort((a, b) => a - b), [12, 15.5]);
   assert(saved.dishes.every(dish => dish.imageUrl === imageUrl));
+  const replay = await request(commitPath, commitRequest);
+  assert.equal(replay.status, 200, await replay.clone().text());
+  assert.equal((await replay.json()).batchId, batchId);
+  const formal = await request(publicCatalog);
+  assert.equal(formal.status, 200, await formal.clone().text());
+  assert.deepEqual((await formal.json()).items.map(item => [item.name, item.priceFen]), [['Cloud verified dish', 1250]]);
   const image = await request(imageUrl);
   assert.equal(image.headers.get('content-type'), 'image/png');
   assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'), png);
-  console.log('Cloud runtime: homepage, admin login, origin protection, window and dish writes, and persisted sessions, menu and image verified.');
+  console.log('Cloud runtime: origin protection, upload, commit, approval, catalog and persisted sessions, menu and image verified.');
 } catch (error) {
   if (!error.message.startsWith('Worker did not start:')) console.error(output);
   throw error;

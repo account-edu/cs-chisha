@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { loadStore, persistStore } from './storage.js';
 import { communityRoute } from './community.js';
 import { createRecommender } from './recommendations.js';
+import { createMenuAdmin, publicCatalog } from './menu.js';
+import { createMenuRecommender } from './menu-selection.js';
 import { profile as cleanProfile, price as cleanPrice } from './validation.js';
 
 const defaultRoot = import.meta.url ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..') : '/';
 
-export async function createApplication({ root = defaultRoot, dataDir, env = process.env, fetchImpl = globalThis.fetch, storage, sessionStore = new Map(), publicRequest = false } = {}) {
+export async function createApplication({ root = defaultRoot, dataDir, env = process.env, fetchImpl = globalThis.fetch, storage, sessionStore = new Map(), publicRequest = false, menuAI, now = Date.now } = {}) {
 const projectRoot = root;
 const storeDir = path.resolve(dataDir || env.CHISHA_DATA_DIR || path.join(projectRoot, '.data'));
 const storeFile = path.join(storeDir, 'chisha.json');
@@ -35,6 +37,8 @@ function clientAddress(request) {
 }
 const recommend = createRecommender({ env, fetchImpl });
 let mutationQueue = Promise.resolve();
+const adminMenu = createMenuAdmin({ now, bodyJson });
+const recommendMenu = createMenuRecommender(menuAI);
 
 function json(response, status, value, headers = {}) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -192,6 +196,22 @@ async function handle(request, response) {
   const pathName = decodeURIComponent(url.pathname);
   const session = await currentSession(request, pathName.startsWith('/api/admin/') ? 'admin' : 'user');
 
+  if (method === 'GET' && pathName === '/api/catalog') {
+    return json(response, 200, { requestId: randomUUID(), ...publicCatalog(store, url.searchParams) });
+  }
+  if (method === 'POST' && pathName === '/api/mvp2/recommendations') {
+    const input = await bodyJson(request);
+    return json(response, 200, { requestId: randomUUID(), ...await recommendMenu(input, () => store, session) });
+  }
+  if (/^\/api\/admin\/menu-(?:imports|reviews)(?:\/|$)/.test(pathName)) {
+    const user = session ? null : await currentSession(request);
+    const result = await adminMenu({
+      store, method, path: pathName, query: url.searchParams, session, user, request,
+      save: async next => { await saveStore(next); store = next; },
+    });
+    if (result) return json(response, result.status, { requestId: randomUUID(), ...result.body });
+  }
+
   if (method === 'GET' && pathName === '/api/health') return json(response, 200, { ok: true, campus: 'shnu-fengxian', storeVersion: 2 });
   if (method === 'POST' && pathName === '/api/recommendations') {
     const input = await bodyJson(request);
@@ -334,6 +354,8 @@ async function handle(request, response) {
     const stall = cleanStallInput(input.stall || {}, place, campusId, id);
     floor.windows.push({ stallId: id });
     store.stalls.unshift(stall);
+    store.menu.revision++;
+    store.menu.catalogRevision++;
     await saveStore(store);
     return json(response, 201, stall);
   }
@@ -367,6 +389,8 @@ async function handle(request, response) {
     if (!requireAdmin(session, response)) return;
     const id = deleteStallMatch[1];
     store.stalls = store.stalls.filter((item) => item.id !== id);
+    store.menu.revision++;
+    store.menu.catalogRevision++;
     for (const map of Object.values(store.maps)) for (const place of map.places) for (const floor of place.floors) floor.windows = floor.windows.filter((item) => item.stallId !== id);
     await saveStore(store);
     return json(response, 200, { ok: true });
@@ -446,7 +470,14 @@ function checkOrigin(request) {
 return createServer((request, response) => {
   const report = error => {
     const status = error instanceof URIError ? 400 : error.status || 500;
-    if (!response.headersSent) json(response, status, { message: status === 500 ? '服务暂时不可用，请稍后重试。' : error.message, requestId: randomUUID() });
+    const menuPath = /^\/api\/(?:catalog(?:[/?]|$)|mvp2\/recommendations(?:[/?]|$)|admin\/menu-(?:imports|reviews)(?:[/?]|$))/.test(request.url || '');
+    const contract = menuPath ? {
+      code: status === 500 ? 'server_error' : error.code || (status === 403 ? 'forbidden' : 'invalid_request'),
+      ...(error.details && { details: error.details }),
+    } : {};
+    if (!response.headersSent) json(response, status, {
+      ...contract, message: status === 500 ? '服务暂时不可用，请稍后重试。' : error.message, requestId: randomUUID(),
+    });
     else response.destroy();
   };
   const run = async () => {
@@ -454,7 +485,7 @@ return createServer((request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return handle(request, response);
   };
-  if (['GET', 'HEAD'].includes(request.method) || request.url?.split('?')[0] === '/api/recommendations') {
+  if (['GET', 'HEAD'].includes(request.method) || ['/api/recommendations', '/api/mvp2/recommendations'].includes(request.url?.split('?')[0])) {
     mutationQueue.then(run).catch(report);
   } else {
     const operation = mutationQueue.then(async () => {
