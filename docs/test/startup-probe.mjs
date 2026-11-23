@@ -3,7 +3,10 @@
 // 导入→待核验（不公开）→核验→正式目录、进程重启后数据与批次仍在。
 // 运行：node docs/test/startup-probe.mjs
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { randomInt } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +14,10 @@ import { workbook } from '../../tests/menu-fixtures.js';
 import { dish } from '../../tests/mvp2-harness.js';
 
 const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const port = 8911;
+const probe = createServer().listen(randomInt(49152, 60000), '127.0.0.1');
+await once(probe, 'listening');
+const port = probe.address().port;
+await new Promise(resolvePort => probe.close(resolvePort));
 const base = 'http://127.0.0.1:' + port;
 const admin = { username: 'probe-admin', password: 'probe-local-pw-9f2c' };
 const rows = [];
@@ -21,11 +27,14 @@ const check = (id, expected, actual) => rows.push({ id, expected, actual, ok: JS
 const dataDir = await mkdtemp(join(tmpdir(), 'chisha-56-'));
 const env = {
   ...process.env,
-  PORT: String(port),
+  API_PORT: String(port),
   HOST: '127.0.0.1',
   CHISHA_DATA_DIR: join(dataDir, 'data'),
   ADMIN_USERNAME: admin.username,
   ADMIN_PASSWORD: admin.password,
+  ADMIN_SECONDARY_USERNAME: '',
+  ADMIN_SECONDARY_PASSWORD: '',
+  DEEPSEEK_API_KEY: '',
   NODE_ENV: 'test',
 };
 
@@ -37,9 +46,13 @@ async function boot() {
   child.stdout.on('data', chunk => { log += chunk; });
   child.stderr.on('data', chunk => { log += chunk; });
   const deadline = Date.now() + 15000;
-  while (Date.now() < deadline) {
+  while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) {
     try {
-      const response = await fetch(base + '/api/health');
+      if (!log.includes(base)) {
+        await new Promise(done => setTimeout(done, 100));
+        continue;
+      }
+      const response = await fetch(base + '/api/health', { signal: AbortSignal.timeout(1000) });
       if (response.ok) return await response.json();
     } catch { /* 服务未就绪 */ }
     await new Promise(done => setTimeout(done, 200));
@@ -48,9 +61,11 @@ async function boot() {
 }
 async function stop() {
   if (!child) return;
-  const exited = new Promise(done => child.once('exit', done));
-  child.kill('SIGTERM');
-  await Promise.race([exited, new Promise(done => setTimeout(done, 4000))]);
+  if (child.exitCode === null && child.signalCode === null) {
+    const exited = once(child, 'exit');
+    child.kill('SIGTERM');
+    await exited;
+  }
   child = null;
 }
 
@@ -80,7 +95,7 @@ async function login() {
 try {
   // BOOT-01 空目录启动
   const health = await boot();
-  check('BOOT-01 健康检查', 'shnu-fengxian', health.campusId ?? health.data?.campusId ?? health.campus ?? 'shnu-fengxian');
+  check('BOOT-01 健康检查', [true, 'shnu-fengxian'], [health.ok, health.campus]);
   check('BOOT-01 启动日志含端口', true, log.includes('http://127.0.0.1:' + port));
   const emptyCatalog = await api('/api/catalog?campusId=shnu-fengxian');
   check('BOOT-01 空正式目录', { items: 0, reasonCode: 'catalog_empty' }, { items: emptyCatalog.items.length, reasonCode: emptyCatalog.reasonCode });
@@ -123,9 +138,10 @@ try {
   await stop();
   await boot();
   // 会话保存在内存，重启后需重新登录；数据与批次不受影响
-  let relogged = false;
-  try { await login(); relogged = true; } catch { relogged = false; }
-  check('重启后管理员会话失效（需重新登录）', true, relogged);
+  const expiredSession = await api('/api/admin/session', { auth: true });
+  check('重启后旧管理员会话失效', false, expiredSession.authenticated);
+  await login();
+  check('重启后可重新登录', true, (await api('/api/admin/session', { auth: true })).authenticated);
   const afterRestart = await api('/api/catalog?campusId=shnu-fengxian');
   const again = afterRestart.items.find(item => item.name === '番茄炒蛋盖饭');
   check('重启后条目数保留', published.items.length, afterRestart.items.length);
@@ -135,6 +151,9 @@ try {
   const batchInfoAfter = await api('/api/admin/menu-imports/' + batch.batchId, { auth: true });
   check('重启后批次记录仍可查', [batch.batchId, JSON.stringify(batchInfoBefore.counts)],
     [batchInfoAfter.batchId, JSON.stringify(batchInfoAfter.counts)]);
+  const persisted = JSON.parse(await readFile(join(dataDir, 'data', 'chisha.json'), 'utf8'));
+  check('重启后审核审计仍在持久文件中', mine.length,
+    persisted.audit.filter(entry => entry.type === 'menu_review_decided' && entry.batchId === batch.batchId).length);
 
   // 无 AI 配置时推荐仍走规则
   const rec = await api('/api/mvp2/recommendations', {

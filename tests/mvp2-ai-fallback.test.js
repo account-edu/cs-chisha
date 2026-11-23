@@ -64,11 +64,16 @@ test('未知、重复、遗漏、空输出与非数组输出一律 invalid_outpu
 });
 
 test('超时、供应商错误与配额耗尽分别回退并记录原因', async t => {
-  const timeout = adapter(({ signal }) => new Promise(resolve => signal.addEventListener('abort', resolve, { once: true })));
+  let cancelled = false;
+  const timeout = adapter(({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => {
+    cancelled = true;
+    resolve(['late-invalid-id']);
+  }, { once: true })));
   let a = await seeded(t, { ...timeout, timeoutMs: 50 });
   let rules = (await a.select()).result.candidates;
   let fallback = await a.select(optIn, a.user);
   assert.equal(fallback.fallbackReason, 'timeout');
+  assert.equal(cancelled, true, '超时通知适配器取消，迟到输出不会取代回退');
   assert.deepEqual(fallback.result.candidates, rules, '超时后规则结果可用');
 
   const broken = adapter(() => { throw new Error('upstream 500'); });
@@ -111,7 +116,7 @@ test('模型返回期间目录变化则复算，不返回已失效候选', async
   const gate = new Promise(resolve => { release = resolve; });
   const mock = { calls: { rank: 0 }, adapter: {
     reserve: async () => true,
-    rank: async ({ candidates }) => { mock.calls.rank++; started(); await gate; return candidates.map(item => item.specId); },
+    rank: async () => { mock.calls.rank++; started(); await gate; return ['invalid-id']; },
   } };
   const a = await seeded(t, mock, [dish('甲', 11), dish('乙', 12), dish('丙', 13)]);
   const pending = a.select(optIn, a.user);
@@ -149,6 +154,9 @@ test('模型只收到预算内的合格候选，且结果最多三条', async t 
   const response = await a.select({ ...optIn, budgetMaxFen: 2000 }, a.user);
   assert.equal(seen.length, 30, '31 道合格菜只送给模型前 30 条');
   assert.ok(seen.every(item => item.priceFen <= 2000), '送入模型的价格全部在预算内');
+  const firstThirty = Object.values(a.store().menu.published)
+    .filter(item => item.priceFen === 1000).map(item => item.dishId).sort().slice(0, 30);
+  assert.deepEqual(seen.map(item => item.specId), firstThirty, '按规则顺序截取前 30 条');
   assert.equal(response.result.candidates.length, 3, '模型成功时取前三条');
   assert.equal(new Set(ids(response.result.candidates)).size, response.result.candidates.length, '结果无重复规格');
 });

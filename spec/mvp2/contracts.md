@@ -54,7 +54,7 @@
 
 服务上线时默认使用规则。AI 适配器由服务端注入，普通用户登录、本次明确同意、规则候选非空时才尝试使用。适配器先预留配额，只接收本次口味代码和最多 30 条合格菜品的 ID、菜名、规格及金额。返回全部候选 ID 的无重复排列，经服务端验证后取前三。模拟接线沿用客户端兼容的 deepseek 模式值。默认运行配置未注入适配器，真实供应商、模型、配额服务和费用由 #61 确认。
 
-规则回退原因包括 login_required、provider_unconfigured、quota_exceeded、timeout、provider_error、invalid_output、catalog_changed。等待期间有目录变更时按最新版重新筛选。
+规则回退原因包括 login_required、provider_unconfigured、quota_exceeded、timeout、provider_error、invalid_output、catalog_changed。候选上限按规则顺序截取前 30 条。适配器超时时发取消信号，忽略迟到输出。调用期间若目录变更，catalog_changed 优先，按最新版重新筛选。细节见 [M06 规约](module-ai.md)。
 
 ## 验证入口
 
