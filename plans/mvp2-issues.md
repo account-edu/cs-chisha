@@ -2,7 +2,7 @@
 
 | Issue | 验收对象 | 状态 | 证据 |
 |---|---|---|---|
-| [#28](https://github.com/account-edu/cs-chisha/issues/28) | 总入口 | 进行中 | [查看](mvp2-plan.md) |
+| [#28](https://github.com/account-edu/cs-chisha/issues/28) | 总入口 | 本周核心收尾完成 | [查看](mvp2-plan.md) |
 | [#29](https://github.com/account-edu/cs-chisha/issues/29) | 表结构批准 | 完成 | [查看](../docs/data/menu-workbook-format.md) |
 | [#30](https://github.com/account-edu/cs-chisha/issues/30) | M01 冷启动 | 完成 | [查看](../docs/test/mvp2-cold-start-M01.md) |
 | [#31](https://github.com/account-edu/cs-chisha/issues/31) | M02 冷启动 | 完成 | [查看](../docs/test/mvp2-cold-start-M02.md) |
@@ -31,10 +31,10 @@
 | [#54](https://github.com/account-edu/cs-chisha/issues/54) | 导入预览页面 | 完成 | [查看](../src/components/admin/AdminMenuImportPanel.tsx) |
 | [#55](https://github.com/account-edu/cs-chisha/issues/55) | 后台核验页面 | 完成 | [查看](../docs/test/mvp2-validation-plan.md) |
 | [#56](https://github.com/account-edu/cs-chisha/issues/56) | 干净安装和重启 | 完成 | [查看](../docs/test/mvp2-startup.md) |
-| [#57](https://github.com/account-edu/cs-chisha/issues/57) | 现场采集 | 等待许可和真实菜单 | [查看](../docs/test/mvp2-collection-57.md) |
-| [#58](https://github.com/account-edu/cs-chisha/issues/58) | 全链路验收 | 合成通过，真实验收待继续 | [查看](../docs/test/mvp2-e2e.md) |
+| [#57](https://github.com/account-edu/cs-chisha/issues/57) | 现场采集 | 完成，首个窗口 17 条 | [查看](../docs/test/mvp2-collection-57.md) |
+| [#58](https://github.com/account-edu/cs-chisha/issues/58) | 全链路验收 | 合成与真实数据通过 | [查看](../docs/test/mvp2-e2e.md) |
 | [#59](https://github.com/account-edu/cs-chisha/issues/59) | 可选排序 Mock | 完成 | [查看](../spec/mvp2/module-ai.md) |
 | [#60](https://github.com/account-edu/cs-chisha/issues/60) | 排序回退专项 | 完成 | [查看](../tests/mvp2-ai-fallback.test.js) |
-| [#61](https://github.com/account-edu/cs-chisha/issues/61) | 真实模型评测 | 待审批 | [查看](../docs/test/mvp2-ai-evaluation.md) |
+| [#61](https://github.com/account-edu/cs-chisha/issues/61) | 真实模型评测 | 下一阶段，待确认模型与额度 | [查看](../docs/test/mvp2-ai-evaluation.md) |
 
 主要交付由 [#67](https://github.com/account-edu/cs-chisha/pull/67)、[线上修复 #76](https://github.com/account-edu/cs-chisha/pull/76) 和 [组员反馈整合 #84](https://github.com/account-edu/cs-chisha/pull/84) 合入。#56 原始启动证据见 [#77](https://github.com/account-edu/cs-chisha/pull/77)，本轮已对照最新基线复跑。
