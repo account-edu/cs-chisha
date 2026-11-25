@@ -17,6 +17,7 @@ export const AuthModal: React.FC = () => {
     closeAuthModal,
     authModalMode,
     openAuthModal,
+    setIsAdminModalOpen,
     login,
     registerWithInvite,
   } = useApp();
@@ -172,6 +173,17 @@ export const AuthModal: React.FC = () => {
               </button>
 
               <div className="pt-3 border-t border-slate-100 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginPassword('');
+                    closeAuthModal();
+                    setIsAdminModalOpen(true);
+                  }}
+                  className="mb-2 px-3 py-2 text-xs font-bold text-[#234b39] hover:underline"
+                >
+                  管理员登录
+                </button>
                 <p className="text-xs text-slate-500">
                   还没有内测账号？
                   <button

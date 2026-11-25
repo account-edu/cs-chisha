@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronRight, MapPin, Utensils, X } from 'lucide-react';
 import { getCampusMap } from '../../services/campus';
 import type { CampusMapData } from '../../services/campus';
@@ -10,23 +10,23 @@ interface CampusMapBrowserProps {
   campusId: string;
   campusName: string;
   stalls: Stall[];
-  startAt: 'campus' | 'floors';
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string) => void;
   onOpenStall: (stall: Stall) => void;
 }
 
-export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, campusName, stalls, startAt, selectedPlaceId, onSelectPlace, onOpenStall }) => {
+export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, campusName, stalls, selectedPlaceId, onSelectPlace, onOpenStall }) => {
+  const mapSection = useRef<HTMLElement>(null);
   const [mapData, setMapData] = useState<CampusMapData | null>(null);
-  const [page, setPage] = useState<MapPage>(startAt);
+  const [page, setPage] = useState<MapPage>('campus');
   const [activePlaceId, setActivePlaceId] = useState<string | null>(selectedPlaceId);
   const [selectedFloor, setSelectedFloor] = useState(1);
   const [selectedWindow, setSelectedWindow] = useState<Stall | null>(null);
 
   useEffect(() => {
-    setPage(startAt);
-    setSelectedWindow(null);
-  }, [startAt]);
+    mapSection.current?.focus({ preventScroll: true });
+    mapSection.current?.scrollIntoView({ block: 'start' });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -40,8 +40,7 @@ export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, ca
     if (!mapData) return;
     const place = mapData.places.find((item) => item.id === selectedPlaceId) || mapData.places[0];
     setActivePlaceId(place?.id || null);
-    if (startAt === 'floors' && place) setSelectedFloor(place.floors[0]?.number || 1);
-  }, [mapData, selectedPlaceId, startAt]);
+  }, [mapData, selectedPlaceId]);
 
   const activePlace = mapData?.places.find((item) => item.id === activePlaceId) || null;
   const floor = activePlace?.floors.find((item) => item.number === selectedFloor);
@@ -59,14 +58,14 @@ export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, ca
     setPage('floors');
   };
 
-  return <section className="rounded-[28px] bg-white border border-[#e8e8e1] overflow-hidden shadow-sm">
+  return <section ref={mapSection} tabIndex={-1} aria-labelledby="campus-map-heading" className="scroll-mt-36 lg:scroll-mt-20 rounded-[28px] bg-white border border-[#e8e8e1] overflow-hidden shadow-sm">
     <div className="px-5 sm:px-7 py-5 border-b border-[#eeede8] flex items-center justify-between gap-4">
       <div>
         <div className="flex items-center gap-2 text-xs text-slate-400">
           {page !== 'campus' && <button onClick={() => { setPage('campus'); setSelectedWindow(null); }} className="inline-flex items-center gap-1 hover:text-[#234b39]"><ArrowLeft className="w-3.5 h-3.5"/>校园地图</button>}
           {page === 'windows' && <><ChevronRight className="w-3 h-3"/><button onClick={() => { setPage('floors'); setSelectedWindow(null); }} className="hover:text-[#234b39]">{activePlace?.name || '校内食堂'}</button></>}
         </div>
-        <h2 className="mt-1 text-lg sm:text-xl font-bold text-[#252a26]">{page === 'campus' ? `${campusName}地图` : page === 'floors' ? (activePlace?.name || '校内食堂') : `${activePlace?.name || '校内食堂'}${activePlace?.kind === 'shop' ? '' : ` · ${selectedFloor}楼`}`}</h2>
+        <h2 id="campus-map-heading" className="mt-1 text-lg sm:text-xl font-bold text-[#252a26]">{page === 'campus' ? `${campusName}地图` : page === 'floors' ? (activePlace?.name || '校内食堂') : `${activePlace?.name || '校内食堂'}${activePlace?.kind === 'shop' ? '' : ` · ${selectedFloor}楼`}`}</h2>
         <p className="mt-1 text-sm text-slate-500">{page === 'campus' ? '点击地图上的餐饮地点，查看楼层与窗口' : page === 'floors' ? '选择楼层，浏览对应窗口' : '选择窗口，查看菜单和菜品信息'}</p>
       </div>
       {page !== 'campus' && <button onClick={() => { setPage('campus'); setSelectedWindow(null); }} className="shrink-0 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#47745a] hover:text-[#234b39]"><MapPin className="w-4 h-4"/>返回校园地图</button>}
