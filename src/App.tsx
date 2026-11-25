@@ -27,7 +27,7 @@ const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'explore' | 'ai' | 'reviews' | 'profile'>('explore');
   const [exploreSubView, setExploreSubView] = useState<'canteens' | 'map' | 'stalls'>('canteens');
   const [searchQuery, setSearchQuery] = useState('');
-  const [mapStartPage, setMapStartPage] = useState<'campus' | 'floors'>('campus');
+  const [mapVisit, setMapVisit] = useState(0);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>('canteen-ziteng');
 
   const goHome = () => {
@@ -41,7 +41,7 @@ const AppContent: React.FC = () => {
     setSelectedStall(null);
     setExploreSubView('map');
     if (placeId) setSelectedPlaceId(placeId);
-    setMapStartPage('campus');
+    setMapVisit((visit) => visit + 1);
   };
 
   const backFromStall = () => {
@@ -95,9 +95,10 @@ const AppContent: React.FC = () => {
         <div className={activeTab === 'explore' && !selectedStall ? '' : 'hidden'}>
           <ExploreView
             searchQuery={searchQuery}
-            startMapPage={mapStartPage}
+            mapVisit={mapVisit}
             selectedPlaceId={selectedPlaceId}
             onSelectPlace={setSelectedPlaceId}
+            onOpenMap={openMapView}
             onRecommend={() => setActiveTab('ai')}
             currentSubView={exploreSubView}
             onSubViewChange={setExploreSubView}

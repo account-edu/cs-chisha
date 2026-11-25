@@ -7,9 +7,10 @@ import { Search, SlidersHorizontal, Sparkles, ArrowRight, Map, Rows3, Plus, Hear
 
 interface ExploreViewProps {
   searchQuery: string;
-  startMapPage: 'campus' | 'floors';
+  mapVisit: number;
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string) => void;
+  onOpenMap: (placeId?: string) => void;
   onRecommend: () => void;
   currentSubView: 'canteens' | 'map' | 'stalls';
   onSubViewChange: (view: 'canteens' | 'map' | 'stalls') => void;
@@ -75,9 +76,10 @@ const canteens4317 = [
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
   searchQuery,
-  startMapPage,
+  mapVisit,
   selectedPlaceId,
   onSelectPlace,
+  onOpenMap,
   onRecommend,
   currentSubView,
   onSubViewChange,
@@ -131,15 +133,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       );
   }, [filteredStalls, searchQuery, selectedTag, sortBy]);
 
-  const handleOpenPlaceInMap = (placeId: string) => {
-    onSelectPlace(placeId);
-    setView('map');
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* 4317-Style Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-[#eeeedd] border border-[#e2e2cb] p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-[300px]">
+      <section className={`${view === 'map' ? 'hidden' : 'grid'} relative overflow-hidden rounded-2xl bg-[#eeeedd] border border-[#e2e2cb] p-7 sm:p-10 grid-cols-1 md:grid-cols-12 gap-6 min-h-[300px]`}>
         <div className="md:col-span-7 flex flex-col justify-center z-10">
           <div className="flex items-center gap-2 text-xs font-semibold tracking-widest text-[#647660]">
             <span className="w-5 h-[1.5px] bg-[#849679]"></span>
@@ -191,7 +188,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       </section>
 
       {/* 4317-Style Intro Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 items-center gap-4 py-4 px-2 border-b border-[#e7e8df] text-xs text-[#828e76]">
+      <div className={`${view === 'map' ? 'hidden' : 'grid'} grid-cols-2 md:grid-cols-4 items-center gap-4 py-4 px-2 border-b border-[#e7e8df] text-xs text-[#828e76]`}>
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
           <strong className="text-2xl font-serif text-[#253a32]">04</strong>
           <span>处校园食堂</span>
@@ -220,7 +217,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           <span>▦</span> 奉贤食堂目录
         </button>
         <button
-          onClick={() => setView('map')}
+          onClick={() => onOpenMap()}
           className={`px-4 py-3 -mb-px border-b-2 text-xs font-bold flex items-center gap-2 transition ${
             view === 'map' ? 'border-[#234d40] text-[#234d40]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
           }`}
@@ -236,9 +233,16 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           <Rows3 className="w-3.5 h-3.5" /> 全部窗口清单 ({resultStalls.length})
         </button>
         <button
-          onClick={() => setShowFormalCatalog((prev) => !prev)}
+          onClick={() => {
+            if (view === 'map') {
+              setView('canteens');
+              setShowFormalCatalog(true);
+            } else {
+              setShowFormalCatalog((visible) => !visible);
+            }
+          }}
           className={`px-4 py-3 -mb-px border-b-2 text-xs font-bold flex items-center gap-2 transition ${
-            showFormalCatalog ? 'border-[#bd4a2f] text-[#bd4a2f]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
+            view !== 'map' && showFormalCatalog ? 'border-[#bd4a2f] text-[#bd4a2f]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
           }`}
         >
           <FileCheck2 className="w-3.5 h-3.5" /> M01 已核验目录与选餐
@@ -252,10 +256,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       </div>
 
       {showFormalCatalog && (
-        <FormalCatalogPanel
-          campusId={selectedCampus.id}
-          stalls={filteredStalls.map((s) => ({ id: s.id, name: s.name, areaId: s.areaId, areaName: s.areaName }))}
-        />
+        <div hidden={view === 'map'}>
+          <FormalCatalogPanel
+            campusId={selectedCampus.id}
+            stalls={filteredStalls.map((s) => ({ id: s.id, name: s.name, areaId: s.areaId, areaName: s.areaName }))}
+          />
+        </div>
       )}
 
       {/* View 1: 4317 Canteens Directory with Right Rail */}
@@ -329,7 +335,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       <div className="border-t border-[#eff0e7] pt-3 mt-3 flex items-center justify-between text-xs">
                         <small className="text-[#8b9b79]">{c.floorsText}</small>
                         <button
-                          onClick={() => handleOpenPlaceInMap(c.id)}
+                          onClick={() => onOpenMap(c.id)}
                           className="text-[#5b7350] hover:underline font-semibold"
                         >
                           在地图查看楼层 ↗
@@ -368,7 +374,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 查看紫藤、金桂、玉兰、海棠与师大小厨在手绘校园地图上的准确位置。
               </p>
               <button
-                onClick={() => setView('map')}
+                onClick={() => onOpenMap()}
                 className="text-xs font-bold text-[#5b7350] hover:underline inline-flex items-center gap-1"
               >
                 打开校园地图 →
@@ -398,10 +404,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       {/* View 2: Interactive Campus Map Browser */}
       {view === 'map' && (
         <CampusMapBrowser
+          key={mapVisit}
           campusId={selectedCampus.id}
           campusName={selectedCampus.name}
           stalls={filteredStalls}
-          startAt={startMapPage}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={onSelectPlace}
           onOpenStall={setSelectedStall}
