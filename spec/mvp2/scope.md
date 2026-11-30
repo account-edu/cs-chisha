@@ -4,14 +4,14 @@ MVP2 面向上海师范大学奉贤校区。按已确认的单表九栏收集真
 
 | 模块 | 本轮交付 |
 |---|---|
-| M01 目录与条件输入 | 查询已核验的食堂、窗口及菜品规格，录入餐次、预算和忌口 |
-| M02 规则选餐 | 使用已核验堂食价和整数分预算。口味证据缺失时各条同分，按价格、规格 ID 稳定排序。无法验证的硬性忌口保持生效 |
+| [M01 目录与条件输入](module-01-catalog.md) | 查询已核验的食堂、窗口及菜品规格，录入餐次、预算和忌口 |
+| [M02 规则选餐](module-02-selection.md) | 使用已核验堂食价和整数分预算。口味证据缺失时各条同分，按价格、规格 ID 稳定排序。无法验证的硬性忌口保持生效 |
 | [M03 结果与恢复](module-03-result.md) | 显示本次快照、空结果原因、获取失败及手动重试 |
-| M04 表格导入 | 单表九栏上传、预览、整批确认、幂等回放和批次查询 |
+| [M04 表格导入](module-import.md) | 单表九栏上传、预览、整批确认、幂等回放和批次查询 |
 | [M05 核验与发布](module-verification.md) | 查询待核验记录，逐项审核、驳回和停用，保留审计 |
 | [M06 AI 排序](module-ai.md) | 可选。仅对已通过规则筛选的候选排序。当前验收使用模拟适配器 |
 
-[接口与状态契约](contracts.md) · [正式表结构和录入信息](../../docs/data/menu-workbook-format.md) · [MVP1 共享交接契约](../mvp1-recommendation-contract.md)
+[接口与状态契约](contracts.md) · [M01–M03 交接](module-catalog-selection-result.md) · [正式表结构和录入信息](../../docs/data/menu-workbook-format.md) · [MVP1 共享交接契约](../mvp1-recommendation-contract.md)
 
 ## 数据与验收
 
