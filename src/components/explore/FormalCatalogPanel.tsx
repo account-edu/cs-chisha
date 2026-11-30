@@ -3,8 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
-  Clock,
-  FileCheck2,
   Filter,
   RefreshCw,
   RotateCcw,
@@ -15,7 +13,6 @@ import {
   buildM01SelectionRequest,
   FormalCatalogItem,
   formatCatalogPrice,
-  formatCatalogSupply,
   getFormalCatalog,
   MEAL_TYPE_LABELS,
   Mvp2ApiError,
@@ -25,7 +22,6 @@ import {
   parseDietaryConstraintsInput,
   PRESET_DIETARY_OPTIONS,
   PRESET_TASTE_OPTIONS,
-  SOURCE_TYPE_LABELS,
   submitMvp2Recommendations,
 } from '../../services/campusData';
 
@@ -46,6 +42,27 @@ interface FormalCatalogPanelProps {
   campusId?: string;
   stalls?: Array<{ id: string; name: string; areaId?: string; areaName?: string }>;
   onResultHandOff?: (payload: SelectionSubmission & { response: Mvp2RecommendationResponse }) => void;
+}
+
+function StudentDishCard({ name, stallName, canteenName, floor, priceFen }: {
+  name: string;
+  stallName?: string;
+  canteenName?: string;
+  floor?: string | null;
+  priceFen: number | null;
+}) {
+  const price = formatCatalogPrice(priceFen);
+  return (
+    <article className="flex items-start justify-between gap-3 p-4">
+      <div className="min-w-0 space-y-1">
+        <h3 className="break-words text-sm font-bold text-[#253a32]">{name}</h3>
+        <p className="text-xs text-[#617158]">{[stallName, canteenName, floor].filter(Boolean).join(' · ')}</p>
+      </div>
+      <span className={`shrink-0 whitespace-nowrap font-bold ${price.isUnknown ? 'text-xs text-amber-800' : 'text-sm text-[#bd4a2f]'}`}>
+        {price.text}
+      </span>
+    </article>
+  );
 }
 
 const CANTEEN_OPTIONS = [
@@ -364,7 +381,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
             奉贤校区已核验餐品目录 & 规则选餐条件
           </h2>
           <p className="mt-0.5 text-xs text-[#738267]">
-            仅展示经人工核验的奉贤校区正式规格（演示与待审核数据已隔离）；未知价格与未知供应均如实标注。
+            查看奉贤校区已核验的菜品和价格。
           </p>
         </div>
         <button
@@ -544,76 +561,16 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
           {catalogStatus === 'loaded' && catalogItems.length > 0 && (
             <div className="space-y-3">
               <div className="divide-y divide-[#ecefe5] rounded-xl border border-[#e2e7d8] bg-white overflow-hidden">
-                {catalogItems.map((item) => {
-                  const priceInfo = formatCatalogPrice(item.priceFen, item.priceChannel);
-                  const supplyInfo = formatCatalogSupply(item.supplyStatus);
-                  const sourceTypeLabel = item.sourceType
-                    ? SOURCE_TYPE_LABELS[item.sourceType] || item.sourceType
-                    : '来源类型待补充';
-
-                  return (
-                    <article
-                      key={`${item.specId || item.dishId}-${item.priceChannel || 'default'}`}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#fafbf7] transition"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-bold text-[#253a32]">{item.name}</h3>
-                          <span className="px-2 py-0.5 rounded-md bg-[#eef2e8] text-[#355643] text-[11px] font-semibold">
-                            规格：{item.spec || '默认规格'}
-                          </span>
-                          <span className="text-[10px] text-[#8b997f] font-mono">
-                            #{item.specId || item.dishId}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-[#617158]">
-                          {item.canteenName || item.canteenId} · {item.stallName || item.stallId}
-                          {item.floor ? ` · ${item.floor}楼` : ''}
-                          {item.windowNumber ? ` · ${item.windowNumber}号窗口` : ''}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#7c8b72]">
-                          <span className="inline-flex items-center gap-1">
-                            <FileCheck2 className="w-3 h-3 text-[#47745a]" />
-                            来源：{item.source || '来源待补充'}（{sourceTypeLabel}）
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-[#7c8b72]" />
-                            核验时间：{item.checkedAt || '待核实'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex sm:flex-col items-end justify-between gap-1.5 shrink-0">
-                        <div className="text-right">
-                          <span
-                            className={`text-sm font-extrabold ${
-                              priceInfo.isUnknown
-                                ? 'text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 text-xs'
-                                : 'text-[#bd4a2f]'
-                            }`}
-                          >
-                            {priceInfo.text}
-                          </span>
-                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
-                            {priceInfo.channelLabel}
-                          </span>
-                        </div>
-
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                            supplyInfo.isUnknown
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          }`}
-                        >
-                          {supplyInfo.text}
-                        </span>
-                      </div>
-                    </article>
-                  );
-                })}
+                {catalogItems.map((item) => (
+                  <StudentDishCard
+                    key={item.specId || item.dishId}
+                    name={item.name}
+                    stallName={item.stallName}
+                    canteenName={item.canteenName}
+                    floor={item.floor}
+                    priceFen={item.priceFen}
+                  />
+                ))}
               </div>
 
               {/* Pagination Bar */}
@@ -860,25 +817,14 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                         </span>
                       </div>
                       {recommendationResult.result.candidates.map((cand) => (
-                        <div
-                          key={cand.dishId}
-                          className="rounded-lg border border-[#e3e9d9] bg-[#fafbf7] p-3 space-y-1"
-                        >
-                          <div className="flex items-center justify-between">
-                            <strong>
-                              {cand.name} · {cand.spec}
-                            </strong>
-                            <span className="text-[#bd4a2f] font-extrabold">
-                              ¥{(cand.price.amountFen / 100).toFixed(2)}（堂食价）
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#6a7a61]">
-                            {cand.canteenName} · {cand.stallName} · 来源：{cand.price.source}（核验：
-                            {cand.price.checkedAt}）
-                          </p>
-                          <p className="text-[10px] text-amber-800">
-                            供应状态：{cand.supply.status === 'available' ? '有供应' : '供应待确认'}
-                          </p>
+                        <div key={cand.dishId} className="rounded-lg border border-[#e3e9d9] bg-[#fafbf7]">
+                          <StudentDishCard
+                            name={cand.name}
+                            stallName={cand.stallName}
+                            canteenName={cand.canteenName}
+                            floor={cand.floor}
+                            priceFen={cand.price.amountFen}
+                          />
                         </div>
                       ))}
                     </div>
