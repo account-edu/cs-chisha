@@ -125,9 +125,11 @@ export async function communityRoute({ store, session, method, url, input }) {
     return reply({ ok: true }, 200, true);
   }
   if (name === '/api/reviews' && method === 'GET') {
-    if (url.searchParams.has('campusId') && url.searchParams.get('campusId') !== campusId) fail('当前仅支持奉贤校区');
+    const requestedCampusId = url.searchParams.get('campusId') || campusId;
+    const campusRegistered = requestedCampusId === campusId || (store.universities || []).some(u => (u.campuses || []).some(c => c.id === requestedCampusId));
+    if (!campusRegistered) fail('当前仅支持奉贤校区');
     const { offset, limit } = pagination(url);
-    const stalls = new Set(store.stalls.filter(s => s.campusId === campusId).map(s => s.id));
+    const stalls = new Set(store.stalls.filter(s => s.campusId === requestedCampusId).map(s => s.id));
     const rows = store.reviews.filter(r => r.status === 'active' && stalls.has(r.stallId)
       && (!url.searchParams.get('stallId') || r.stallId === url.searchParams.get('stallId'))
       && (!url.searchParams.get('dishId') || r.dishId === url.searchParams.get('dishId')));
