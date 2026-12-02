@@ -24,12 +24,11 @@ export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, ca
   const [selectedWindow, setSelectedWindow] = useState<Stall | null>(null);
 
   useEffect(() => {
-    mapSection.current?.focus({ preventScroll: true });
-    mapSection.current?.scrollIntoView({ block: 'start' });
-  }, []);
-
-  useEffect(() => {
     let active = true;
+    if (!campusId) {
+      setMapData(null);
+      return () => { active = false; };
+    }
     const loadMap = () => getCampusMap(campusId).then((data) => { if (active) setMapData(data); }).catch(() => { if (active) setMapData(null); });
     loadMap();
     window.addEventListener('chisha:catalog-updated', loadMap);
@@ -80,7 +79,7 @@ export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, ca
             <span className="w-2.5 h-2.5 -mt-0.5 rotate-45 bg-[#234b39]" />
             <span className="sr-only">地图标记 {index + 1}</span>
           </button>)}
-        </> : <div className="min-h-[300px] grid place-items-center text-sm text-slate-500">校园地图暂时无法加载</div>}
+        </> : <div className="min-h-[300px] grid place-items-center text-sm text-slate-500">{campusId === 'shnu-fengxian' ? '校园地图暂时无法加载' : `${campusName || '当前校区'}暂未录入校园地图`}</div>}
       </div>
       <div className="px-1 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-[#47745a]"/>{campusName} · 紫藤苑、金桂苑、玉兰苑、师大小厨</span>

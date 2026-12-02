@@ -27,6 +27,7 @@ import {
   INITIAL_REPORTS,
 } from '../mock/data';
 import { getCampusStalls } from '../services/campusData';
+import { getUniversities } from '../services/universities';
 import { getUserSession, logoutUser, registerUser } from '../services/auth';
 import { getReviews, createReview, createReply, setVote, createReport, getReports, decideReport, createSubmission, getSubmissions, decideSubmission } from '../services/community';
 import { saveTasteProfile, saveFavorite, getDiningHistory, saveDiningRecord } from '../services/profile';
@@ -35,13 +36,14 @@ interface AppContextType {
   // Universities & Location hierarchy
   universities: University[];
   selectedUniversity: University;
-  selectedCampus: Campus;
+  selectedCampus: Campus | null;
   selectedArea: CanteenArea | null;
   selectedCategory: AreaCategory | 'all';
   setUniversity: (univId: string) => void;
   setCampus: (campusId: string) => void;
   setArea: (areaId: string | null) => void;
   setSelectedCategory: (cat: AreaCategory | 'all') => void;
+  refreshUniversities: () => Promise<void>;
 
   // Stalls & Dishes
   stalls: Stall[];
@@ -110,7 +112,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Navigation & Location
-  const [universities] = useState<University[]>(UNIVERSITIES_DATA);
+  const [universities, setUniversities] = useState<University[]>(UNIVERSITIES_DATA);
   const [selectedUnivId, setSelectedUnivId] = useState<string>('shnu');
   const [selectedCampusId, setSelectedCampusId] = useState<string>('shnu-fengxian');
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('area-dining');
@@ -143,8 +145,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [shareModalReview, setShareModalReview] = useState<Review | null>(null);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
 
+  const refreshUniversities = async () => {
+    try {
+      const list = await getUniversities();
+      if (Array.isArray(list) && list.length > 0) {
+        setUniversities(list);
+      }
+    } catch {
+      // Keep fallback UNIVERSITIES_DATA if request fails.
+    }
+  };
+
+  useEffect(() => {
+    void refreshUniversities();
+    const handleUniversitiesUpdated = () => { void refreshUniversities(); };
+    window.addEventListener('chisha:universities-updated', handleUniversitiesUpdated);
+    return () => { window.removeEventListener('chisha:universities-updated', handleUniversitiesUpdated); };
+  }, []);
+
   useEffect(() => {
     let active = true;
+    if (!selectedCampusId) {
+      setStalls([]);
+      return () => { active = false; };
+    }
     const loadStalls = () => getCampusStalls(selectedCampusId).then((campusStalls) => {
       if (active) setStalls(campusStalls);
     }).catch(() => { if (active) showToast('窗口菜单暂时无法加载', 'error'); });
@@ -174,6 +198,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let active = true;
     setReviews([]);
+    if (!selectedCampusId) return () => { active = false; };
     getReviews(selectedCampusId).then(rows => { if (active) setReviews(rows); })
       .catch(() => { if (active) showToast('评价暂时无法加载，请稍后重试', 'error'); });
     return () => { active = false; };
@@ -216,11 +241,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const selectedUniversity = universities.find((u) => u.id === selectedUnivId) || universities[0];
   const selectedCampus =
-    selectedUniversity.campuses.find((c) => c.id === selectedCampusId) || selectedUniversity.campuses[0];
-  const selectedArea = selectedCampus.canteenAreas.find((a) => a.id === selectedAreaId) || null;
+    selectedUniversity.campuses.find((c) => c.id === selectedCampusId) || selectedUniversity.campuses[0] || null;
+  const selectedArea = selectedCampus?.canteenAreas.find((a) => a.id === selectedAreaId) || null;
 
   // Filter stalls based on current university, campus, area, category
   const filteredStalls = stalls.filter((stall) => {
+    if (!selectedCampus) return false;
     if (stall.universityId !== selectedUniversity.id) return false;
     if (stall.campusId !== selectedCampus.id) return false;
     if (selectedAreaId === 'area-dining' && !['area-hetang', 'area-ziteng', 'area-jingui', 'area-yulan', 'area-shida-xiaochu'].includes(stall.areaId)) return false;
@@ -231,6 +257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setUniversity = (univId: string) => {
     setSelectedUnivId(univId);
+    setSelectedStall(null);
     const univ = universities.find((u) => u.id === univId);
     if (univ && univ.campuses.length > 0) {
       setSelectedCampusId(univ.campuses[0].id);
@@ -239,11 +266,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         setSelectedAreaId(null);
       }
+    } else {
+      setSelectedCampusId('');
+      setSelectedAreaId(null);
     }
   };
 
   const setCampus = (campusId: string) => {
     setSelectedCampusId(campusId);
+    setSelectedStall(null);
     const campus = selectedUniversity.campuses.find((c) => c.id === campusId);
     if (campus && campus.canteenAreas.length > 0) {
       setSelectedAreaId(campus.canteenAreas[0].id);
@@ -393,7 +424,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: `inv-${Date.now()}-${i}`,
         code,
         university: universityName,
-        campus: selectedCampus.name,
+        campus: selectedCampus?.name || '',
         canteen: canteenName,
         issuedDate: dateStr,
         isUsed: false,
@@ -440,6 +471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCampus,
         setArea,
         setSelectedCategory,
+        refreshUniversities,
         stalls,
         filteredStalls,
         selectedStall,

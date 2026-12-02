@@ -64,7 +64,7 @@ export const AIRecommender: React.FC = () => {
   const allDishes = useMemo(() => filteredStalls.flatMap((s) => s.dishes), [filteredStalls]);
 
   useEffect(() => {
-    if (!allDishes.length) { setServiceRecommendations([]); return; }
+    if (!allDishes.length || !selectedCampus?.id) { setServiceRecommendations([]); return; }
     let active = true;
     requestRecommendations({
       query: '为我推荐适合下一顿的菜品',
@@ -84,7 +84,7 @@ export const AIRecommender: React.FC = () => {
     return () => { active = false; };
   // Recommendation is requested when this page opens or its user/campus context changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCampus.id, currentUser?.id, currentUser?.tasteProfile, allDishes, allowAI]);
+  }, [selectedCampus?.id, currentUser?.id, currentUser?.tasteProfile, allDishes, allowAI]);
 
   // Derive smart personalized recommendations based on profile & past history:
   // e.g. User taste is "微辣/清淡", past meal was spicy, so recommend soup or mild noodles
@@ -108,7 +108,7 @@ export const AIRecommender: React.FC = () => {
     try {
       const result = await requestRecommendations({
         query,
-        campusId: selectedCampus.id,
+        campusId: selectedCampus?.id || '',
         allowAI: allowAI && !!currentUser,
         tasteProfile: currentUser?.tasteProfile,
         diningHistory,
@@ -142,7 +142,7 @@ export const AIRecommender: React.FC = () => {
     try {
       const result = await requestRecommendations({
         query: '随机选择符合条件的一餐', tasteProfile: currentUser?.tasteProfile,
-        diningHistory: [], campusId: selectedCampus.id, allowAI: false,
+        diningHistory: [], campusId: selectedCampus?.id || '', allowAI: false,
         candidates: allDishes,
       });
       const allowed = result.dishIds.map(id => allDishes.find(d => d.id === id)).filter((d): d is Dish => !!d);

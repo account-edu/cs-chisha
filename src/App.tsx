@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/layout/Navbar';
 import { CampusHierarchySelector } from './components/layout/CampusHierarchySelector';
@@ -21,24 +21,47 @@ const PLACE_NAMES: Record<string, string> = {
   'shop-shida-xiaochu': '师大小厨',
 };
 
+const AREA_TO_PLACE: Record<string, string> = {
+  'area-ziteng': 'canteen-ziteng',
+  'area-jingui': 'canteen-jingui',
+  'area-yulan': 'canteen-yulan',
+  'area-hetang': 'canteen-haitang',
+  'area-shida-xiaochu': 'shop-shida-xiaochu',
+};
+
 const AppContent: React.FC = () => {
-  const { selectedStall, setSelectedStall } = useApp();
+  const { selectedStall, setSelectedStall, selectedCampus } = useApp();
 
   const [activeTab, setActiveTab] = useState<'explore' | 'ai' | 'reviews' | 'profile'>('explore');
   const [exploreSubView, setExploreSubView] = useState<'canteens' | 'map' | 'stalls'>('canteens');
   const [searchQuery, setSearchQuery] = useState('');
   const [mapVisit, setMapVisit] = useState(0);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>('canteen-ziteng');
+  const [selectedCanteenId, setSelectedCanteenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedCanteenId(null);
+  }, [selectedCampus?.id]);
 
   const goHome = () => {
     setActiveTab('explore');
     setSelectedStall(null);
+    setSelectedCanteenId(null);
+    setExploreSubView('canteens');
+  };
+
+  const openCanteen = (canteenId: string) => {
+    setActiveTab('explore');
+    setSelectedStall(null);
+    setSelectedPlaceId(canteenId);
+    setSelectedCanteenId(canteenId);
     setExploreSubView('canteens');
   };
 
   const openMapView = (placeId?: string) => {
     setActiveTab('explore');
     setSelectedStall(null);
+    setSelectedCanteenId(null);
     setExploreSubView('map');
     if (placeId) setSelectedPlaceId(placeId);
     setMapVisit((visit) => visit + 1);
@@ -50,6 +73,7 @@ const AppContent: React.FC = () => {
 
   const currentPlaceName =
     selectedStall?.areaName ||
+    (selectedCanteenId ? PLACE_NAMES[selectedCanteenId] : null) ||
     (selectedPlaceId ? PLACE_NAMES[selectedPlaceId] : null);
 
   return (
@@ -70,21 +94,25 @@ const AppContent: React.FC = () => {
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         onGoHome={goHome}
-        onOpenMap={() => openMapView()}
         onBackFromStall={backFromStall}
       />
 
       {/* University & Campus Dynamic Progressive Hierarchy Selector */}
       <CampusHierarchySelector
         currentPlaceName={currentPlaceName}
+        currentCanteenName={selectedCanteenId ? PLACE_NAMES[selectedCanteenId] || null : null}
         currentStallName={selectedStall?.name || null}
         activeTab={activeTab}
         exploreSubView={exploreSubView}
         onNavigateHome={goHome}
         onNavigatePlace={() => {
+          const areaId = selectedStall?.areaId;
+          const placeId = areaId ? AREA_TO_PLACE[areaId] || areaId : null;
           setSelectedStall(null);
-          if (selectedStall?.areaId) {
-            openMapView(selectedStall.areaId);
+          if (placeId && PLACE_NAMES[placeId]) {
+            openCanteen(placeId);
+          } else {
+            goHome();
           }
         }}
         onOpenMap={() => openMapView()}
@@ -97,11 +125,17 @@ const AppContent: React.FC = () => {
             searchQuery={searchQuery}
             mapVisit={mapVisit}
             selectedPlaceId={selectedPlaceId}
+            selectedCanteenId={selectedCanteenId}
             onSelectPlace={setSelectedPlaceId}
+            onSelectCanteen={setSelectedCanteenId}
+            onOpenCanteen={openCanteen}
             onOpenMap={openMapView}
             onRecommend={() => setActiveTab('ai')}
             currentSubView={exploreSubView}
-            onSubViewChange={setExploreSubView}
+            onSubViewChange={(view) => {
+              if (view !== 'canteens') setSelectedCanteenId(null);
+              setExploreSubView(view);
+            }}
           />
         </div>
         {selectedStall ? (

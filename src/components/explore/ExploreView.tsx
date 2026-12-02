@@ -3,22 +3,27 @@ import { useApp } from '../../context/AppContext';
 import { StallCard } from './StallCard';
 import { CampusMapBrowser } from './CampusMapBrowser';
 import { FormalCatalogPanel } from './FormalCatalogPanel';
+import { CanteenDetailView, CanteenDirectoryItem } from './CanteenDetailView';
 import { Search, SlidersHorizontal, Sparkles, ArrowRight, Map, Rows3, Plus, Heart, MapPin, Dice5, FileCheck2 } from 'lucide-react';
 
 interface ExploreViewProps {
   searchQuery: string;
   mapVisit: number;
   selectedPlaceId: string | null;
+  selectedCanteenId: string | null;
   onSelectPlace: (placeId: string) => void;
+  onSelectCanteen: (canteenId: string | null) => void;
+  onOpenCanteen: (canteenId: string) => void;
   onOpenMap: (placeId?: string) => void;
   onRecommend: () => void;
   currentSubView: 'canteens' | 'map' | 'stalls';
   onSubViewChange: (view: 'canteens' | 'map' | 'stalls') => void;
 }
 
-const canteens4317 = [
+const canteens4317: CanteenDirectoryItem[] = [
   {
     id: 'canteen-ziteng',
+    areaId: 'area-ziteng',
     name: '紫藤苑',
     number: '01',
     subtitle: '邻近一教、文科大楼与图书馆',
@@ -30,6 +35,7 @@ const canteens4317 = [
   },
   {
     id: 'canteen-jingui',
+    areaId: 'area-jingui',
     name: '金桂苑',
     number: '02',
     subtitle: '邻近图文信息中心与二教',
@@ -41,6 +47,7 @@ const canteens4317 = [
   },
   {
     id: 'canteen-yulan',
+    areaId: 'area-yulan',
     name: '玉兰苑',
     number: '03',
     subtitle: '靠近南区宿舍与生活服务圈',
@@ -52,6 +59,7 @@ const canteens4317 = [
   },
   {
     id: 'canteen-haitang',
+    areaId: 'area-hetang',
     name: '海棠苑',
     number: '04',
     subtitle: '西南区域集中就餐点',
@@ -63,6 +71,7 @@ const canteens4317 = [
   },
   {
     id: 'shop-shida-xiaochu',
+    areaId: 'area-shida-xiaochu',
     name: '师大小厨',
     number: '05',
     subtitle: '大学生活动中心旁的一餐选择',
@@ -78,7 +87,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   searchQuery,
   mapVisit,
   selectedPlaceId,
+  selectedCanteenId,
   onSelectPlace,
+  onSelectCanteen,
+  onOpenCanteen,
   onOpenMap,
   onRecommend,
   currentSubView,
@@ -136,7 +148,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* 4317-Style Hero Banner */}
-      <section className={`${view === 'map' ? 'hidden' : 'grid'} relative overflow-hidden rounded-2xl bg-[#eeeedd] border border-[#e2e2cb] p-7 sm:p-10 grid-cols-1 md:grid-cols-12 gap-6 min-h-[300px]`}>
+      <section className="grid relative overflow-hidden rounded-2xl bg-[#eeeedd] border border-[#e2e2cb] p-7 sm:p-10 grid-cols-1 md:grid-cols-12 gap-6 min-h-[300px]">
         <div className="md:col-span-7 flex flex-col justify-center z-10">
           <div className="flex items-center gap-2 text-xs font-semibold tracking-widest text-[#647660]">
             <span className="w-5 h-[1.5px] bg-[#849679]"></span>
@@ -148,7 +160,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           </h1>
 
           <p className="mt-3 text-xs sm:text-sm text-[#6d7b60] leading-relaxed">
-            从奉贤校区的食堂与校内店铺，找到这一顿的小期待。<br />少一点纠结，多一点好滋味。
+            从{selectedCampus?.name || '当前校区'}的食堂与校内店铺，找到这一顿的小期待。<br />少一点纠结，多一点好滋味。
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -188,13 +200,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       </section>
 
       {/* 4317-Style Intro Strip */}
-      <div className={`${view === 'map' ? 'hidden' : 'grid'} grid-cols-2 md:grid-cols-4 items-center gap-4 py-4 px-2 border-b border-[#e7e8df] text-xs text-[#828e76]`}>
+      <div className="grid grid-cols-2 md:grid-cols-4 items-center gap-4 py-4 px-2 border-b border-[#e7e8df] text-xs text-[#828e76]">
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
-          <strong className="text-2xl font-serif text-[#253a32]">04</strong>
+          <strong className="text-2xl font-serif text-[#253a32]">{selectedCampus?.id === 'shnu-fengxian' ? '04' : '00'}</strong>
           <span>处校园食堂</span>
         </div>
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
-          <strong className="text-2xl font-serif text-[#253a32]">01</strong>
+          <strong className="text-2xl font-serif text-[#253a32]">{selectedCampus?.id === 'shnu-fengxian' ? '01' : '00'}</strong>
           <span>家校内店铺</span>
         </div>
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
@@ -207,14 +219,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       </div>
 
       {/* View Switcher Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#e7e8df]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#e7e8df]">
         <button
-          onClick={() => setView('canteens')}
+          onClick={() => {
+            onSelectCanteen(null);
+            setView('canteens');
+          }}
           className={`px-4 py-3 -mb-px border-b-2 text-xs font-bold flex items-center gap-2 transition ${
             view === 'canteens' ? 'border-[#234d40] text-[#234d40]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
           }`}
         >
-          <span>▦</span> 奉贤食堂目录
+          <span>▦</span> {selectedCampus?.id === 'shnu-fengxian' || !selectedCampus ? '奉贤食堂目录' : `${selectedCampus.name.replace(/校区$/, '')}食堂目录`}
         </button>
         <button
           onClick={() => onOpenMap()}
@@ -233,16 +248,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           <Rows3 className="w-3.5 h-3.5" /> 全部窗口清单 ({resultStalls.length})
         </button>
         <button
-          onClick={() => {
-            if (view === 'map') {
-              setView('canteens');
-              setShowFormalCatalog(true);
-            } else {
-              setShowFormalCatalog((visible) => !visible);
-            }
-          }}
+          onClick={() => setShowFormalCatalog((visible) => !visible)}
           className={`px-4 py-3 -mb-px border-b-2 text-xs font-bold flex items-center gap-2 transition ${
-            view !== 'map' && showFormalCatalog ? 'border-[#bd4a2f] text-[#bd4a2f]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
+            showFormalCatalog ? 'border-[#bd4a2f] text-[#bd4a2f]' : 'border-transparent text-[#78856e] hover:text-[#253a32]'
           }`}
         >
           <FileCheck2 className="w-3.5 h-3.5" /> M01 已核验目录与选餐
@@ -256,16 +264,33 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       </div>
 
       {showFormalCatalog && (
-        <div hidden={view === 'map'}>
+        <div>
           <FormalCatalogPanel
-            campusId={selectedCampus.id}
+            campusId={selectedCampus?.id || ''}
             stalls={filteredStalls.map((s) => ({ id: s.id, name: s.name, areaId: s.areaId, areaName: s.areaName }))}
           />
         </div>
       )}
 
-      {/* View 1: 4317 Canteens Directory with Right Rail */}
-      {view === 'canteens' && (
+      {/* View 1: 4317 Canteens Directory with Right Rail (or Selected Canteen) */}
+      {view === 'canteens' && (() => {
+        const activeCanteen =
+          selectedCampus?.id === 'shnu-fengxian' && selectedCanteenId
+            ? canteens4317.find((item) => item.id === selectedCanteenId) || null
+            : null;
+        if (activeCanteen) {
+          return (
+            <CanteenDetailView
+              canteen={activeCanteen}
+              campusId={selectedCampus?.id || ''}
+              stalls={filteredStalls}
+              searchQuery={searchQuery}
+              onBack={() => onSelectCanteen(null)}
+              onSelectStall={setSelectedStall}
+            />
+          );
+        }
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 space-y-5">
             <div className="flex items-center justify-between">
@@ -282,70 +307,85 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             </div>
 
             {/* 4317 Canteen Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {canteens4317.map((c) => {
-                const isFav = favorites.has(c.id);
-                return (
-                  <article
-                    key={c.id}
-                    className="bg-[#fffefa] border border-[#e7e7df] rounded-2xl overflow-hidden hover:-translate-y-1 hover:shadow-md transition duration-200"
-                  >
-                    {/* Visual Header */}
-                    <div className={`h-36 relative overflow-hidden ${c.accent}`}>
-                      <span className="absolute left-5 top-3.5 font-serif text-3xl text-[#3c4c38]/30 font-bold">
-                        {c.number}
-                      </span>
-                      <span className="absolute left-5 top-14 font-serif text-[10px] tracking-widest text-[#59664b]/60">
-                        FENGXIAN<br />CANTEEN
-                      </span>
-                      <img
-                        src="/assets/bowl.svg"
-                        alt={c.name}
-                        className="w-40 absolute -right-3 -top-2 transform rotate-6 drop-shadow-sm opacity-90"
-                      />
-                      <span className="absolute bottom-3 left-4 bg-white/80 backdrop-blur-sm text-[#727f63] px-2.5 py-0.5 text-[10px] rounded font-semibold">
-                        {c.badge}
-                      </span>
-                      <button
-                        onClick={(e) => toggleFavorite(c.id, e)}
-                        className={`absolute right-3 top-3 w-8 h-8 rounded-full bg-white/80 flex items-center justify-center text-sm transition ${
-                          isFav ? 'text-[#d36d52]' : 'text-[#859576] hover:bg-white'
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
-
-                    {/* Card Body */}
-                    <div className="p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-bold text-[#253a32]">{c.name}</h3>
-                        <span className="text-[10px] text-[#9b8d6c]">校内餐饮</span>
-                      </div>
-                      <p className="text-xs text-[#879676]">{c.subtitle}</p>
-
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {c.tags.map((t) => (
-                          <span key={t} className="text-[10px] px-2 py-0.5 rounded bg-[#f1f3eb] text-[#768965]">
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-
-                      <div className="border-t border-[#eff0e7] pt-3 mt-3 flex items-center justify-between text-xs">
-                        <small className="text-[#8b9b79]">{c.floorsText}</small>
+            {selectedCampus?.id === 'shnu-fengxian' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {canteens4317.map((c) => {
+                  const isFav = favorites.has(c.id);
+                  return (
+                    <article
+                      key={c.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onOpenCanteen(c.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onOpenCanteen(c.id);
+                        }
+                      }}
+                      className="cursor-pointer bg-[#fffefa] border border-[#e7e7df] rounded-2xl overflow-hidden hover:-translate-y-1 hover:shadow-md hover:border-[#cdd7be] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#234d40]/30"
+                    >
+                      {/* Visual Header */}
+                      <div className={`h-36 relative overflow-hidden ${c.accent}`}>
+                        <span className="absolute left-5 top-3.5 font-serif text-3xl text-[#3c4c38]/30 font-bold">
+                          {c.number}
+                        </span>
+                        <span className="absolute left-5 top-14 font-serif text-[10px] tracking-widest text-[#59664b]/60">
+                          FENGXIAN<br />CANTEEN
+                        </span>
+                        <img
+                          src="/assets/bowl.svg"
+                          alt={c.name}
+                          className="w-40 absolute -right-3 -top-2 transform rotate-6 drop-shadow-sm opacity-90"
+                        />
+                        <span className="absolute bottom-3 left-4 bg-white/80 backdrop-blur-sm text-[#727f63] px-2.5 py-0.5 text-[10px] rounded font-semibold">
+                          {c.badge}
+                        </span>
                         <button
-                          onClick={() => onOpenMap(c.id)}
-                          className="text-[#5b7350] hover:underline font-semibold"
+                          type="button"
+                          onClick={(e) => toggleFavorite(c.id, e)}
+                          aria-label={isFav ? `取消收藏${c.name}` : `收藏${c.name}`}
+                          className={`absolute right-3 top-3 w-8 h-8 rounded-full bg-white/80 flex items-center justify-center text-sm transition ${
+                            isFav ? 'text-[#d36d52]' : 'text-[#859576] hover:bg-white'
+                          }`}
                         >
-                          在地图查看楼层 ↗
+                          <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
                         </button>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+
+                      {/* Card Body */}
+                      <div className="p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-lg font-bold text-[#253a32]">{c.name}</h3>
+                          <span className="text-[10px] text-[#9b8d6c]">校内餐饮</span>
+                        </div>
+                        <p className="text-xs text-[#879676]">{c.subtitle}</p>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {c.tags.map((t) => (
+                            <span key={t} className="text-[10px] px-2 py-0.5 rounded bg-[#f1f3eb] text-[#768965]">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="border-t border-[#eff0e7] pt-3 mt-3 flex items-center justify-between text-xs">
+                          <small className="text-[#8b9b79]">{c.floorsText}</small>
+                          <span className="text-[#5b7350] font-semibold inline-flex items-center gap-1">
+                            进入食堂 <ArrowRight className="w-3 h-3" />
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-[#fffefa] border border-dashed border-[#dce0d2] py-14 px-6 text-center text-xs text-[#78856e]">
+                <p className="text-sm font-bold text-[#253a32]">{selectedCampus ? `${selectedCampus.name}暂未录入食堂目录` : '请先在上方或后台录入并选择校区'}</p>
+                <p className="mt-1">当前仅上海师范大学奉贤校区已录入完整食堂与店铺目录。</p>
+              </div>
+            )}
           </div>
 
           {/* 4317 Right Rail */}
@@ -399,14 +439,15 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             </div>
           </aside>
         </div>
-      )}
+        );
+      })()}
 
       {/* View 2: Interactive Campus Map Browser */}
       {view === 'map' && (
         <CampusMapBrowser
           key={mapVisit}
-          campusId={selectedCampus.id}
-          campusName={selectedCampus.name}
+          campusId={selectedCampus?.id || ''}
+          campusName={selectedCampus?.name || '当前校区'}
           stalls={filteredStalls}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={onSelectPlace}

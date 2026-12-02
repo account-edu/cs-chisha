@@ -306,15 +306,96 @@ async function handle(request, response) {
     return json(response, 200, { ok: true }, { 'Set-Cookie': clearCookieHeader('admin') });
   }
 
+  function hasRegisteredCampus(campusId) {
+    if (campusId === 'shnu-fengxian') return true;
+    return (store.universities || []).some((univ) => (univ.campuses || []).some((campus) => campus.id === campusId));
+  }
+
+  if (method === 'GET' && pathName === '/api/universities') {
+    return json(response, 200, store.universities || []);
+  }
+  if (method === 'GET' && pathName === '/api/admin/universities') {
+    if (!requireAdmin(session, response)) return;
+    return json(response, 200, store.universities || []);
+  }
+  if (method === 'POST' && pathName === '/api/admin/universities') {
+    if (!requireAdmin(session, response)) return;
+    const input = await bodyJson(request);
+    const name = requiredText(input.name, '大学名称', 100);
+    const shortName = typeof input.shortName === 'string' ? input.shortName.trim().slice(0, 40) : '';
+    const city = typeof input.city === 'string' ? input.city.trim().slice(0, 40) : '';
+    const universities = store.universities || (store.universities = []);
+    if (universities.some((item) => item.name.trim().toLowerCase() === name.toLowerCase())) {
+      return json(response, 409, { message: '这所大学已经录入了。' });
+    }
+    const university = {
+      id: `univ-${randomUUID().slice(0, 8)}`,
+      name,
+      shortName: shortName || name.slice(0, 6),
+      city,
+      campuses: [],
+    };
+    universities.push(university);
+    await saveStore(store);
+    return json(response, 201, university);
+  }
+  const deleteUnivMatch = pathName.match(/^\/api\/admin\/universities\/([^/]+)$/);
+  if (method === 'DELETE' && deleteUnivMatch) {
+    if (!requireAdmin(session, response)) return;
+    const univId = deleteUnivMatch[1];
+    if (univId === 'shnu') return json(response, 400, { message: '默认试点大学不可删除。' });
+    const universities = store.universities || [];
+    const index = universities.findIndex((item) => item.id === univId);
+    if (index < 0) return json(response, 404, { message: '找不到这所大学。' });
+    universities.splice(index, 1);
+    await saveStore(store);
+    return json(response, 200, { ok: true });
+  }
+  const createCampusMatch = pathName.match(/^\/api\/admin\/universities\/([^/]+)\/campuses$/);
+  if (method === 'POST' && createCampusMatch) {
+    if (!requireAdmin(session, response)) return;
+    const univId = createCampusMatch[1];
+    const university = (store.universities || []).find((item) => item.id === univId);
+    if (!university) return json(response, 404, { message: '找不到所属大学，请先录入或选择大学。' });
+    const input = await bodyJson(request);
+    const name = requiredText(input.name, '校区名称', 100);
+    university.campuses ||= [];
+    if (university.campuses.some((item) => item.name.trim().toLowerCase() === name.toLowerCase())) {
+      return json(response, 409, { message: `${university.name}下已存在同名校区。` });
+    }
+    const campus = {
+      id: `campus-${randomUUID().slice(0, 8)}`,
+      name,
+      isPilot: false,
+      canteenAreas: [],
+    };
+    university.campuses.push(campus);
+    await saveStore(store);
+    return json(response, 201, { universityId: university.id, campus });
+  }
+  const deleteCampusMatch = pathName.match(/^\/api\/admin\/universities\/([^/]+)\/campuses\/([^/]+)$/);
+  if (method === 'DELETE' && deleteCampusMatch) {
+    if (!requireAdmin(session, response)) return;
+    const [, univId, campusId] = deleteCampusMatch;
+    if (campusId === 'shnu-fengxian') return json(response, 400, { message: '默认试点校区不可删除。' });
+    const university = (store.universities || []).find((item) => item.id === univId);
+    if (!university) return json(response, 404, { message: '找不到所属大学。' });
+    const before = (university.campuses || []).length;
+    university.campuses = (university.campuses || []).filter((item) => item.id !== campusId);
+    if (university.campuses.length === before) return json(response, 404, { message: '找不到这个校区。' });
+    await saveStore(store);
+    return json(response, 200, { ok: true });
+  }
+
   const mapMatch = pathName.match(/^\/api\/campuses\/([^/]+)\/map$/);
   if (method === 'GET' && mapMatch) {
-    if (mapMatch[1] !== 'shnu-fengxian') return json(response, 404, { message: '当前仅支持奉贤校区。' });
+    if (!hasRegisteredCampus(mapMatch[1])) return json(response, 404, { message: '当前仅支持奉贤校区。' });
     const map = store.maps[mapMatch[1]];
-    return map ? json(response, 200, map) : json(response, 404, { message: '校区地图不存在。' });
+    return map ? json(response, 200, map) : json(response, 404, { message: '该校区暂未录入校园地图。' });
   }
   const campusStallsMatch = pathName.match(/^\/api\/campuses\/([^/]+)\/stalls$/);
   if (method === 'GET' && campusStallsMatch) {
-    if (campusStallsMatch[1] !== 'shnu-fengxian') return json(response, 404, { message: '当前仅支持奉贤校区。' });
+    if (!hasRegisteredCampus(campusStallsMatch[1])) return json(response, 404, { message: '当前仅支持奉贤校区。' });
     return json(response, 200, store.stalls.filter((item) => item.campusId === campusStallsMatch[1]));
   }
 

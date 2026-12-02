@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Compass, Sparkles, MessageCircle, UserRound, Search, LogIn, LogOut, ChevronDown, Bookmark, Plus, ShieldCheck, MapPin } from 'lucide-react';
+import { Compass, Sparkles, MessageCircle, UserRound, Search, LogIn, LogOut, Bookmark, Plus, ShieldCheck } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: 'explore' | 'ai' | 'reviews' | 'profile';
@@ -11,7 +11,6 @@ interface NavbarProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   onGoHome: () => void;
-  onOpenMap: () => void;
   onBackFromStall: () => void;
 }
 
@@ -24,7 +23,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
   onGoHome,
-  onOpenMap,
   onBackFromStall,
 }) => {
   const { currentUser, isLoggedIn, openAuthModal, logout, setIsContributeModalOpen, setSelectedStall, setIsAdminModalOpen } = useApp();
@@ -128,7 +126,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={id}
                 onClick={() => go(id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition ${
-                  activeTab === id && !currentStallName && (id !== 'explore' || exploreSubView === 'canteens')
+                  activeTab === id && !currentStallName
                     ? 'bg-[#eaf0e5] text-[#234d40] font-bold'
                     : 'text-[#73806c] hover:bg-white hover:text-[#253a32]'
                 }`}
@@ -137,17 +135,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {label}
               </button>
             ))}
-            <button
-              onClick={onOpenMap}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition ${
-                activeTab === 'explore' && exploreSubView === 'map' && !currentStallName
-                  ? 'bg-[#eaf0e5] text-[#234d40] font-bold'
-                  : 'text-[#73806c] hover:bg-white hover:text-[#253a32]'
-              }`}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              校园地图
-            </button>
           </nav>
 
           {/* Header Meta: Date + Profile Dropdown */}
@@ -251,15 +238,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               {label}
             </button>
           ))}
-          <button
-            onClick={onOpenMap}
-            className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] ${
-              activeTab === 'explore' && exploreSubView === 'map' && !currentStallName ? 'text-[#234d40] font-bold' : 'text-[#73806c]'
-            }`}
-          >
-            <MapPin className="w-[18px] h-[18px]" />
-            地图
-          </button>
         </nav>
       </div>
     </header>
