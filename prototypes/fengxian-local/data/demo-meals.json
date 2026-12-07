@@ -118,6 +118,241 @@
       "ingredients": null,
       "allergenStatus": "unknown",
       "availability": "demo-only"
+    },
+    {
+      "id": "demo-ziteng-01",
+      "name": "演示 · 小笼配豆腐花",
+      "canteenId": "ziteng",
+      "price": 9,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-ziteng-02",
+      "name": "演示 · 酱香饼配小米粥",
+      "canteenId": "ziteng",
+      "price": 7,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-ziteng-03",
+      "name": "演示 · 清汤小馄饨",
+      "canteenId": "ziteng",
+      "price": 15,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-ziteng-04",
+      "name": "演示 · 香辣牛肉米粉",
+      "canteenId": "ziteng",
+      "price": 19,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-jingui-01",
+      "name": "演示 · 牛肉面",
+      "canteenId": "jingui",
+      "price": 15,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-jingui-02",
+      "name": "演示 · 胡萝卜手抓饭",
+      "canteenId": "jingui",
+      "price": 17,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-jingui-03",
+      "name": "演示 · 大盘鸡拌面",
+      "canteenId": "jingui",
+      "price": 21,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-jingui-04",
+      "name": "演示 · 葱花饼配热粥",
+      "canteenId": "jingui",
+      "price": 8,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-yulan-01",
+      "name": "演示 · 小馄饨配茶叶蛋",
+      "canteenId": "yulan",
+      "price": 10,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-yulan-02",
+      "name": "演示 · 香菇菜饭套餐",
+      "canteenId": "yulan",
+      "price": 15,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-yulan-03",
+      "name": "演示 · 排骨年糕",
+      "canteenId": "yulan",
+      "price": 18,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-yulan-04",
+      "name": "演示 · 香辣盖浇饭",
+      "canteenId": "yulan",
+      "price": 20,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-haitang-01",
+      "name": "演示 · 小笼配白粥",
+      "canteenId": "haitang",
+      "price": 9,
+      "spicy": false,
+      "meals": [
+        "breakfast"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-haitang-02",
+      "name": "演示 · 港式炸酱米线",
+      "canteenId": "haitang",
+      "price": 15,
+      "spicy": false,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-haitang-03",
+      "name": "演示 · 香辣肥肠鸡饭",
+      "canteenId": "haitang",
+      "price": 24,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
+    },
+    {
+      "id": "demo-haitang-04",
+      "name": "演示 · 瓦香鸡套餐",
+      "canteenId": "haitang",
+      "price": 20,
+      "spicy": true,
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "isDemo": true,
+      "ingredients": null,
+      "allergenStatus": "unknown",
+      "availability": "demo-only"
     }
   ]
 }
