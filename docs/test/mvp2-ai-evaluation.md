@@ -45,4 +45,4 @@
 - 固定快照在 [mvp2-ai-catalog-rev35.json](../../scripts/fixtures/mvp2-ai-catalog-rev35.json)，SHA-256（统一按 CRLF 换行计算）为 `5412bfb5565e57607c8c702eaee5ba867910ae5cd30f4df931224e7f88d68a39`。
 - 运行 `node scripts/evaluate-mvp2-ai.mjs --dry-run` 可重算规则基线和零调用场景。运行 `node --test tests/mvp2-ai-real-evaluation.test.js` 可验证模拟供应商、非法排序、调用限制及超时停止。2026-11-24 的旧版模拟回归另见 `tests/mvp2-ai-fallback.test.js`。
 - 真实模式仅用于另经批准的评测。以 `CHISHA_DEEPSEEK_KEY_FILE` 提供密钥文件路径，再运行 `node scripts/evaluate-mvp2-ai.mjs --live <新报告文件路径>`。报告写入指定的新文件，日志包含分项耗时、规则和 AI 候选摘要、回退原因及用量。
-- 本轮建议维持生产环境 M06 规则默认。鸡肉样本有可重复的收益，双拼样本在现有时限下连续回退，猪肘样本未运行。等待 S8 人工确认评测结论及 #61 的关闭条件。
+- 本轮建议维持生产环境 M06 规则默认。鸡肉样本有可重复的收益，双拼样本在现有时限下连续回退，猪肘样本未运行。#61 已于 2026-12-03 关闭；如后续调整供应商、时限或默认开关，另开评审。
