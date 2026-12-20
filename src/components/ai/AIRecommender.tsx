@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useRouter } from '../../context/RouterContext';
 import { Dish, Stall } from '../../types';
 import { requestRecommendations } from '../../services/recommendations';
 import {
@@ -32,10 +33,11 @@ export const AIRecommender: React.FC = () => {
     filteredStalls,
     selectedCampus,
     diningHistory,
-    setSelectedStall,
     openAuthModal,
     addDiningRecord
   } = useApp();
+  const { navigate } = useRouter();
+  const openStall = (stall: { id: string }) => navigate({ name: 'stall', stallId: stall.id });
 
   const [activeMode, setActiveMode] = useState<'smart' | 'chat' | 'roulette'>('smart');
 
@@ -257,7 +259,7 @@ export const AIRecommender: React.FC = () => {
                 {serviceRecommendations.map(dish => (
                   <DishCard key={dish.id} dish={dish} onSelect={() => {
                     const stall = stalls.find(item => item.id === dish.stallId);
-                    if (stall) setSelectedStall(stall);
+                    if (stall) openStall(stall);
                   }} />
                 ))}
               </div>
@@ -385,7 +387,7 @@ export const AIRecommender: React.FC = () => {
                             <button
                               onClick={() => {
                                 const targetStall = stalls.find((s) => s.id === dish.stallId);
-                                if (targetStall) setSelectedStall(targetStall);
+                                if (targetStall) openStall(targetStall);
                               }}
                               className="text-[10px] font-semibold bg-white border border-slate-200 px-2 py-1 rounded-md hover:bg-orange-50 hover:text-orange-600"
                             >
@@ -518,7 +520,7 @@ export const AIRecommender: React.FC = () => {
               <button
                 onClick={() => {
                   const targetStall = stalls.find((s) => s.id === rouletteResult.stallId);
-                  if (targetStall) setSelectedStall(targetStall);
+                  if (targetStall) openStall(targetStall);
                 }}
                 className="px-5 py-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-xs font-bold transition"
               >

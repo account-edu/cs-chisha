@@ -47,6 +47,8 @@ interface AppContextType {
 
   // Stalls & Dishes
   stalls: Stall[];
+  stallsReady: boolean;
+  stallsError: boolean;
   filteredStalls: Stall[];
   selectedStall: Stall | null;
   setSelectedStall: (stall: Stall | null) => void;
@@ -120,6 +122,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Stalls & reviews
   const [stalls, setStalls] = useState<Stall[]>([]);
+  const [stallsReady, setStallsReady] = useState(false);
+  const [stallsError, setStallsError] = useState(false);
   const [selectedStall, setSelectedStall] = useState<Stall | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
 
@@ -167,11 +171,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let active = true;
     if (!selectedCampusId) {
       setStalls([]);
+      setStallsReady(false);
+      setStallsError(false);
       return () => { active = false; };
     }
+    setStallsReady(false);
+    setStallsError(false);
     const loadStalls = () => getCampusStalls(selectedCampusId).then((campusStalls) => {
-      if (active) setStalls(campusStalls);
-    }).catch(() => { if (active) showToast('窗口菜单暂时无法加载', 'error'); });
+      if (active) { setStalls(campusStalls); setStallsReady(true); setStallsError(false); }
+    }).catch(() => {
+      if (active) { showToast('窗口菜单暂时无法加载', 'error'); setStallsReady(false); setStallsError(true); }
+    });
     loadStalls();
     window.addEventListener('chisha:catalog-updated', loadStalls);
     return () => { active = false; window.removeEventListener('chisha:catalog-updated', loadStalls); };
@@ -473,6 +483,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSelectedCategory,
         refreshUniversities,
         stalls,
+        stallsReady,
+        stallsError,
         filteredStalls,
         selectedStall,
         setSelectedStall,

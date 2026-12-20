@@ -22,9 +22,11 @@ import { WriteReviewModal } from '../review/WriteReviewModal';
 interface StallDetailProps {
   stall: Stall;
   onBack: () => void;
+  /** 返回按钮文案：按来源页或所属食堂给出（默认「返回档口列表」） */
+  backLabel?: string;
 }
 
-export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack }) => {
+export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack, backLabel = '返回档口列表' }) => {
   const { currentUser, toggleFavoriteStall, setIsContributeModalOpen } = useApp();
 
   const [activeTab, setActiveTab] = useState<'dishes' | 'menus' | 'photos' | 'reviews'>('dishes');
@@ -42,7 +44,7 @@ export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack }) => {
           className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-orange-600 bg-white hover:bg-orange-50 px-3.5 py-2 rounded-xl border border-slate-200 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>返回档口列表</span>
+          <span>{backLabel}</span>
         </button>
 
         <div className="flex items-center gap-2">

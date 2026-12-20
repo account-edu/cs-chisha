@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useRouter } from '../../context/RouterContext';
 import { TasteProfile, UserRole } from '../../types';
 import {
   User,
@@ -24,9 +25,10 @@ export const UserProfileView: React.FC = () => {
     diningHistory,
     addDiningRecord,
     stalls,
-    setSelectedStall,
     openAuthModal,
   } = useApp();
+  const { navigate } = useRouter();
+  const openStall = (stall: { id: string }) => navigate({ name: 'stall', stallId: stall.id });
 
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'favorites'>('profile');
 
@@ -455,7 +457,7 @@ export const UserProfileView: React.FC = () => {
               {favoriteStallsList.map((stall) => (
                 <div
                   key={stall.id}
-                  onClick={() => setSelectedStall(stall)}
+                  onClick={() => openStall(stall)}
                   className="p-3.5 rounded-2xl border border-slate-200 hover:border-orange-300 flex items-center gap-3.5 cursor-pointer hover:bg-orange-50/20 transition"
                 >
                   <img

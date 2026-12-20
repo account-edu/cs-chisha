@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useRouter } from '../../context/RouterContext';
+import type { Stall } from '../../types';
 import { StallCard } from './StallCard';
 import { CampusMapBrowser } from './CampusMapBrowser';
 import { FormalCatalogPanel } from './FormalCatalogPanel';
@@ -83,6 +85,10 @@ const canteens4317: CanteenDirectoryItem[] = [
   },
 ];
 
+// 供路由校验使用：未知食堂 ID 显示提示而非静默回落目录
+export const canteenDirectoryIds: string[] = canteens4317.map((item) => item.id);
+
+
 export const ExploreView: React.FC<ExploreViewProps> = ({
   searchQuery,
   mapVisit,
@@ -96,7 +102,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   currentSubView,
   onSubViewChange,
 }) => {
-  const { filteredStalls, selectedCampus, setSelectedStall, setIsContributeModalOpen } = useApp();
+  const { filteredStalls, selectedCampus, setIsContributeModalOpen } = useApp();
+  const { navigate } = useRouter();
+  const openStall = (stall: Stall) => navigate({ name: 'stall', stallId: stall.id });
   const view = currentSubView;
   const setView = onSubViewChange;
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'popular'>('popular');
@@ -286,7 +294,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               stalls={filteredStalls}
               searchQuery={searchQuery}
               onBack={() => onSelectCanteen(null)}
-              onSelectStall={setSelectedStall}
+              onSelectStall={openStall}
             />
           );
         }
@@ -451,7 +459,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           stalls={filteredStalls}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={onSelectPlace}
-          onOpenStall={setSelectedStall}
+          onOpenStall={openStall}
         />
       )}
 
@@ -504,7 +512,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           {resultStalls.length ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
               {resultStalls.map((stall) => (
-                <StallCard key={stall.id} stall={stall} onSelect={setSelectedStall} />
+                <StallCard key={stall.id} stall={stall} onSelect={openStall} />
               ))}
             </div>
           ) : (

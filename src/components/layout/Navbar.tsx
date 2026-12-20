@@ -25,7 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onGoHome,
   onBackFromStall,
 }) => {
-  const { currentUser, isLoggedIn, openAuthModal, logout, setIsContributeModalOpen, setSelectedStall, setIsAdminModalOpen } = useApp();
+  const { currentUser, isLoggedIn, openAuthModal, logout, setIsContributeModalOpen, setIsAdminModalOpen } = useApp();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const dateStr = new Intl.DateTimeFormat('zh-CN', {
@@ -43,7 +43,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const go = (tab: NavbarProps['activeTab']) => {
     setActiveTab(tab);
-    setSelectedStall(null);
   };
 
   // Determine dynamic breadcrumb text and action
