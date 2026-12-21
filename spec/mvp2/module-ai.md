@@ -1,4 +1,6 @@
-# M06 可选 AI 候选排序
+# M06 可选 AI 候选排序（已移出 MVP2 本轮）
+
+> **状态：2026-12-21 移出 MVP2 本轮范围（[#100](https://github.com/account-edu/cs-chisha/issues/100)）。** 本文件保留为后续设计草案，不参与 MVP2 实现、排期、验收和演示。既有排序接口、Mock/回退测试和 #61 真实评测记录仅作历史和技术储备；默认规则推荐，不调用外部模型。重新纳入条件见 [#101](https://github.com/account-edu/cs-chisha/issues/101)，前置数据工作见 [#102](https://github.com/account-edu/cs-chisha/issues/102)。以下原规约为历史内容。
 
 作为已登录食客，我可以本次明确授权，对已经满足预算、忌口与供应条件的正式菜品使用 AI 排序。默认规则可独立使用。
 
@@ -20,4 +22,9 @@
 | 预留配额失败、模型超时或模型异常 | 本次请求返回 | 分别回退 `quota_exceeded`、`timeout` 或 `provider_error` |
 | 模型等待期间有菜被停用 | 模型完成 | `catalog_changed`，从最新版重算并排除失效菜 |
 
-[#35 冷启动](https://github.com/account-edu/cs-chisha/issues/35)使用本规约、[范围](scope.md)及[接口契约](contracts.md)同一提交，在独立会话仅给材料和中立提示。已执行记录见[冷启动报告](../../docs/test/mvp2-cold-start-M06.md)。模拟测试及真实模型评测分开记录，[#61](https://github.com/account-edu/cs-chisha/issues/61)负责真实接入审批。
+[#35 冷启动](https://github.com/account-edu/cs-chisha/issues/35)使用本规约、[范围](scope.md)及[接口契约](contracts.md)同一提交，在独立会话仅给材料和中立提示。已执行记录见[冷启动报告](../../docs/test/mvp2-cold-start-M06.md)。#61 的真实模型评测于 2026-12-03 完成并关闭，记录见[评测记录](../../docs/test/mvp2-ai-evaluation.md)；但 M06 已于 2026-12-21 移出 MVP2 本轮，以上记录不再作为本轮验收依据。
+
+## 阻塞与重新评审
+
+- 阻塞原因：真实已核验菜品只有单窗口 17 道，且缺少可核验的口味、配料和交叉接触证据，无法证明 AI 排序相对规则排序的收益。
+- 重新纳入前必须满足 [#101](https://github.com/account-edu/cs-chisha/issues/101) 的解除条件；真实数据与证据准备见 [#102](https://github.com/account-edu/cs-chisha/issues/102)。

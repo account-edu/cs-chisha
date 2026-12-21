@@ -19,4 +19,19 @@
 | [后端接口（PR #2）](../docs/后端开发与接口.md) | 已合并的后端增量及历史验证 |
 | [原型实施与验收](../docs/实施与验收.md) | 仅适用于参考原型，不外推为主应用验收 |
 
+## MVP2 入口
+
+2026-12-21 范围调整：[#100](https://github.com/account-edu/cs-chisha/issues/100) 将 M06 AI 排序移出 MVP2 本轮，本轮交付 M01–M05。
+
+| 文件 | 用途与版本边界 |
+|---|---|
+| [MVP2 范围](mvp2/scope.md) | 奉贤真实菜单维护本轮边界；含延后与阻塞条件 |
+| [MVP2 接口契约](mvp2/contracts.md) | 上传、核验、目录和规则选餐接口；AI 字段仅作兼容保留 |
+| [M01 目录与条件输入](mvp2/module-01-catalog.md) · [M02 规则选餐](mvp2/module-02-selection.md) · [M03 结果与恢复](mvp2/module-03-result.md) | M01–M03 本轮模块规约 |
+| [M04 表格导入](mvp2/module-import.md) · [M05 核验与发布](mvp2/module-verification.md) | M04–M05 本轮模块规约 |
+| [M01–M03 交接](mvp2/module-catalog-selection-result.md) | 正式选餐接线与字段增量 |
+| [M06 AI 排序（延后设计）](mvp2/module-ai.md) | 已移出 MVP2，仅作后续设计参考，本轮不验收 |
+| [M06 延后决策](../docs/decisions/002-defer-m06-ai-ranking.md) | 2026-12-21 范围调整的背景、后果与重新评审条件 |
+| [MVP2 工单索引](../plans/mvp2-issues.md) | 交付、历史与延后项的索引 |
+
 需求调整先指出受影响的FR/AC/NFR，再更新原SRS或补充变更记录。没有评审结论时保留“待确认”，不能只因代码中出现同名功能而标为通过。

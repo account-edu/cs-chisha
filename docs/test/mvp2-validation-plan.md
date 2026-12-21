@@ -2,6 +2,8 @@
 
 适用范围见 [MVP2 范围](../../spec/mvp2/scope.md)。冷启动、模拟场景、后端联调和真实菜单验收分别记录。测试菜单与真实菜单使用独立环境。
 
+> **2026-12-21 范围变更（[#100](https://github.com/account-edu/cs-chisha/issues/100)）**：M06 AI 排序已移出 MVP2 本轮。下表中 #35 与 #61 相关记录仅作历史验证证据，不作为本轮验收范围；阻塞见 [#101](https://github.com/account-edu/cs-chisha/issues/101)，前置数据工作见 [#102](https://github.com/account-edu/cs-chisha/issues/102)。
+
 | 验证对象 | 输入与执行方式 | 本轮结论 |
 |---|---|---|
 | #32 M03、#34 M05 | 冷启动原记录见 [M03](mvp2-cold-start-M03.md)、[M05](mvp2-cold-start-M05.md)。后续使用同一主分支提交的模块规约、范围及契约复测 | 原记录中的材料缺项已补，保留当时判断 |

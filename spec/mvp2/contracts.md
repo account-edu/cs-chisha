@@ -1,8 +1,8 @@
 # MVP2 奉贤菜品后端接口
 
-录入以[单表九栏](../../docs/data/menu-workbook-format.md)为准。下列接口覆盖 #40、#42、#43、#45、#46、#47、#49、#50、#59。旧版窗口菜品、社区及选餐接口继续供现有网页调用。
+录入以[单表九栏](../../docs/data/menu-workbook-format.md)为准。下列接口覆盖 #40、#42、#43、#45、#46、#47、#49、#50。原 M06 AI 排序（#59）已于 2026-12-21 移出 MVP2 本轮（[#100](https://github.com/account-edu/cs-chisha/issues/100)）；相关字段仅作兼容保留，不纳入本轮验收。旧版窗口菜品、社区及选餐接口继续供现有网页调用。
 
-[MVP2 范围](scope.md) · [M03 正式结果](module-03-result.md) · [M05 核验与发布](module-verification.md) · [M06 AI 排序](module-ai.md)
+[MVP2 范围](scope.md) · [M03 正式结果](module-03-result.md) · [M05 核验与发布](module-verification.md) · [M06 延后设计](module-ai.md)（已移出本轮）
 
 ## 上传到发布
 
@@ -42,19 +42,19 @@
 
 当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。
 
-**POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。请求新增 allowAI，默认 false。预算为 100 至 20000 整数分，餐次为 breakfast、lunch、dinner、snack。有正式目录时按位置、明确餐次、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回，需要客户端按 unknown 展示。当前采集表没有可核验口味、配料或交叉接触字段，因此口味计分相同时按堂食价和规格 ID 排序，有硬忌口而证据不足时返回 evidence_insufficient。
+**POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。请求可带 `allowAI`（默认 `false`）作为兼容字段；MVP2 本轮只验收规则排序，`allowAI=true` 不属于本轮范围，不会发起外部模型调用。预算为 100 至 20000 整数分，餐次为 breakfast、lunch、dinner、snack。有正式目录时按位置、明确餐次、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回，需要客户端按 unknown 展示。当前采集表没有可核验口味、配料或交叉接触字段，因此口味计分相同时按堂食价和规格 ID 排序，有硬忌口而证据不足时返回 evidence_insufficient。
 
 ~~~json
 {"requestId":"example","catalogRevision":"rev7","aiMode":"rules","fallbackReason":null,"result":{"status":"empty","candidates":[],"reasonCode":"over_budget"}}
 ~~~
 
+`aiMode`、`fallbackReason` 为原 M06 兼容字段；本轮规则路径下它们不参与验收，也不要求客户端展示 AI 分支。
+
 有匹配时 reasonCode 为 null，最多返回三份快照，包含 dishId、specId、parentDishId、name、spec、canteenName、stallName、isDemo=false、price 和 supply。dishId 等于 specId。parentDishId 聚合同窗口同名的不同规格。price 包含 priceId、amountFen、channel=dine_in、source、sourceType、checkedAt 和 evidenceIds。sourceType 为 onsite_menu、stall_declared 或 user_report。客户端接线时改用新版目录和选餐路由，并保留原提交条件重试。
 
-## AI 候选排序
+## M06 AI 候选排序（已移出本轮）
 
-服务上线时默认使用规则。AI 适配器由服务端注入，普通用户登录、本次明确同意、规则候选非空时才尝试使用。适配器先预留配额，只接收本次口味代码和最多 30 条合格菜品的 ID、菜名、规格及金额。返回全部候选 ID 的无重复排列，经服务端验证后取前三。模拟接线沿用客户端兼容的 deepseek 模式值。默认运行配置未注入适配器，真实供应商、模型、配额服务和费用由 #61 确认。
-
-规则回退原因包括 login_required、provider_unconfigured、quota_exceeded、timeout、provider_error、invalid_output、catalog_changed。候选上限按规则顺序截取前 30 条。适配器超时时发取消信号，忽略迟到输出。调用期间若目录变更，catalog_changed 优先，按最新版重新筛选。细节见 [M06 规约](module-ai.md)。
+M06 于 2026-12-21 移出 MVP2 本轮范围（[#100](https://github.com/account-edu/cs-chisha/issues/100)），本轮不验收 AI 排序，也不调用外部模型。保留的排序接口、Mock/回退测试与 #61 评测记录仅作历史和后续评审材料；设计草案见 [M06 延后设计](module-ai.md)，阻塞与解除条件见 [#101](https://github.com/account-edu/cs-chisha/issues/101)。
 
 ## 验证入口
 
