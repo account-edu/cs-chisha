@@ -38,5 +38,8 @@
 | [#59](https://github.com/account-edu/cs-chisha/issues/59) | 可选排序 Mock | 完成（M06 历史） | [查看](../spec/mvp2/module-ai.md) |
 | [#60](https://github.com/account-edu/cs-chisha/issues/60) | 排序回退专项 | 完成（M06 历史） | [查看](../tests/mvp2-ai-fallback.test.js) |
 | [#61](https://github.com/account-edu/cs-chisha/issues/61) | 真实模型评测 | 已完成真实评测（2026-12-03）；M06 已移出本轮 | [查看](../docs/test/mvp2-ai-evaluation.md) |
+| [#100](https://github.com/account-edu/cs-chisha/issues/100) | MVP2 范围变更：M06 移出本轮 | Review（PR #103，未合并） | [查看](../spec/mvp2/scope.md) |
+| [#101](https://github.com/account-edu/cs-chisha/issues/101) | M06 AI 排序阻塞 | Blocked：真实数据与证据不足 | [查看](../spec/mvp2/module-ai.md) |
+| [#102](https://github.com/account-edu/cs-chisha/issues/102) | M06 前置数据与证据 | Backlog | [查看](../docs/data/menu-workbook-format.md) |
 
 主要交付由 [#67](https://github.com/account-edu/cs-chisha/pull/67)、[线上修复 #76](https://github.com/account-edu/cs-chisha/pull/76) 和 [组员反馈整合 #84](https://github.com/account-edu/cs-chisha/pull/84) 合入。#56 原始启动证据见 [#77](https://github.com/account-edu/cs-chisha/pull/77)，本轮已对照最新基线复跑。
