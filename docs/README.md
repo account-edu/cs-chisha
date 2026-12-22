@@ -27,6 +27,7 @@
 | [首期范围决策](decisions/001-fengxian-local-first.md) | 2026-10-15历史选择，当前解释见架构索引 |
 | [M06 延后决策](decisions/002-defer-m06-ai-ranking.md) | 2026-12-21 范围调整：AI 排序移出 MVP2 本轮，阻塞见 #101、前置数据见 #102 |
 | [MVP1 学生端卡片字段口径](decisions/003-mvp1-student-card-fields.md) | 2026-12-22 SP-01：学生端只显示菜名、档口、价格、食堂、楼层，证据字段留在接口/后台 |
+| [评审与整改记录](review/README.md) | PR #17 复核、MVP1 整改与证据缺口；不替代验收方签署的验收记录 |
 | [版本记录](versions.md) | 各轮开发、验证与文档交付 |
 | [记忆索引](memory-index.md) | 供后续协作恢复事实和进度 |
 
