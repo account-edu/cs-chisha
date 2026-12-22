@@ -92,3 +92,12 @@ test('来源页为发现首页或收藏页时返回文案正确', () => {
   assert.equal(backLabel('/', { name: 'canteen', canteenId: 'canteen-ziteng' }), '返回发现首页');
   assert.equal(backLabel('/me?tab=favorites', { name: 'canteens' }), '返回个人中心');
 });
+
+test('评价详情路由 /reviews/:id 可往返，非法 ID 进入 notFound', () => {
+  assert.deepEqual(parseRoute('/reviews/review-abc_1'), { name: 'review', reviewId: 'review-abc_1' });
+  assert.equal(buildPath({ name: 'review', reviewId: 'review-abc_1' }), '/reviews/review-abc_1');
+  assert.equal(parseRoute('/reviews/%E0%A4%A').name, 'notFound');
+  assert.equal(parseRoute('/reviews/..%2Fetc').name, 'notFound');
+  assert.equal(parseRoute('/reviews/a/b').name, 'notFound');
+  assert.equal(parseRoute('/reviews/' + 'a'.repeat(101)).name, 'notFound');
+});

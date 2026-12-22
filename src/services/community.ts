@@ -3,6 +3,7 @@ import { apiRequest } from './http';
 
 const send = <T>(path: string, method: string, value?: unknown) => apiRequest<T>(path, { method, body: value === undefined ? undefined : JSON.stringify(value) });
 export const getReviews = (campusId: string) => apiRequest<Review[]>('/api/reviews?campusId=' + encodeURIComponent(campusId));
+export const getReview = (id: string) => apiRequest<Review>('/api/reviews/' + encodeURIComponent(id));
 export const createReview = (input: unknown) => send<Review>('/api/reviews', 'POST', input);
 export const createReply = (id: string, content: string) => send<ReviewReply>('/api/reviews/' + encodeURIComponent(id) + '/replies', 'POST', { content });
 export const setVote = (id: string, vote: 'up' | 'down' | null) => send<Review>('/api/reviews/' + encodeURIComponent(id) + '/vote', 'PUT', { vote });

@@ -23,9 +23,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ review, onClose 
   const [copied, setCopied] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
 
-  const shareUrl = `https://chisha.campus.edu/review/${review.id}?stall=${encodeURIComponent(
-    review.stallName
-  )}`;
+  const shareUrl = `${window.location.origin}/reviews/${encodeURIComponent(review.id)}`;
 
   const handleSaveImage = async () => {
     if (savingImage) return;
@@ -41,11 +39,16 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ review, onClose 
     }
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    showToast('专属评价链接已复制到剪贴板！可发至微信群或朋友圈分享', 'success');
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopyLink = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      showToast('评价链接已复制到剪贴板！可发至微信群或朋友圈分享', 'success');
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      showToast('复制链接失败，请手动选中链接复制', 'error');
+    }
   };
 
   return (

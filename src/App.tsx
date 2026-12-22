@@ -7,6 +7,7 @@ import { ExploreView, canteenDirectoryIds } from './components/explore/ExploreVi
 import { StallDetail } from './components/stall/StallDetail';
 import { AIRecommender } from './components/ai/AIRecommender';
 import { CommunityView } from './components/review/CommunityView';
+import { ReviewDetailView } from './components/review/ReviewDetailView';
 import { UserProfileView } from './components/profile/UserProfileView';
 import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
@@ -103,7 +104,7 @@ const AppContent: React.FC = () => {
   }, [route]);
 
   const activeTab: NavTab =
-    route.name === 'nextMeal' ? 'ai' : route.name === 'reviews' ? 'reviews' : route.name === 'me' ? 'profile' : 'explore';
+    route.name === 'nextMeal' ? 'ai' : route.name === 'reviews' || route.name === 'review' ? 'reviews' : route.name === 'me' ? 'profile' : 'explore';
   const exploreSubView: 'canteens' | 'map' | 'stalls' =
     route.name === 'map' ? 'map' : route.name === 'stalls' || route.name === 'stall' ? 'stalls' : 'canteens';
   const selectedCanteenId = route.name === 'canteen' ? route.canteenId : null;
@@ -227,7 +228,7 @@ const AppContent: React.FC = () => {
             ) : activeTab === 'ai' ? (
               <AIRecommender />
             ) : activeTab === 'reviews' ? (
-              <CommunityView />
+              route.name === 'review' ? <ReviewDetailView reviewId={route.reviewId} /> : <CommunityView />
             ) : activeTab === 'profile' ? (
               <UserProfileView />
             ) : null}

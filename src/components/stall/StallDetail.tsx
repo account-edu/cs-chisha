@@ -53,7 +53,7 @@ export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack, backLab
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition"
           >
             <PlusCircle className="w-3.5 h-3.5 text-amber-600" />
-            <span>补充新菜品 / 上传菜单</span>
+            <span>补充菜品</span>
           </button>
 
           <button
@@ -245,14 +245,14 @@ export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack, backLab
             <div>
               <h3 className="font-bold text-slate-900 text-lg">纸质/电子价目表原图实拍</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                支持后台管理更新或同学实拍上传，点击可放大查看全部菜品与价格细则
+                菜单照片由管理员在后台维护；同学发现新菜可点「补充菜品」上报，待管理员核验后展示。点击图片可放大查看。
               </p>
             </div>
             <button
               onClick={() => setIsContributeModalOpen(true)}
               className="text-xs font-semibold bg-orange-50 text-orange-700 px-3 py-1.5 rounded-xl border border-orange-200"
             >
-              更新菜单照片
+              补充菜品
             </button>
           </div>
 
