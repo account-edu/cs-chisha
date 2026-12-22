@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { researchSnapshot } from '../../data/researchSnapshot';
 import { ShieldCheck, ExternalLink, X } from 'lucide-react';
 
 export const Footer: React.FC = () => {
@@ -57,10 +58,13 @@ export const Footer: React.FC = () => {
 
             <div className="space-y-4 text-xs leading-relaxed text-[#566b4e]">
               <div className="grid grid-cols-3 gap-2 p-3 bg-[#eaf0e1] rounded-xl text-center">
-                <div><strong className="block text-xl font-serif text-[#253a32]">4</strong><span>处食堂目录</span></div>
-                <div><strong className="block text-xl font-serif text-[#253a32]">3</strong><span>条官方资料</span></div>
-                <div><strong className="block text-xl font-serif text-[#253a32]">0</strong><span>份现场核验</span></div>
+                <div><strong className="block text-xl font-serif text-[#253a32]">{researchSnapshot.canteenDirectoryCount}</strong><span>处食堂目录</span></div>
+                <div><strong className="block text-xl font-serif text-[#253a32]">{researchSnapshot.verifiedWindowCount}</strong><span>个已核验窗口</span></div>
+                <div><strong className="block text-xl font-serif text-[#253a32]">{researchSnapshot.verifiedDishCount}</strong><span>道已核验菜品</span></div>
               </div>
+              <p className="text-[11px] text-[#6d7c63]">
+                现场核验快照：{researchSnapshot.verifiedDate} · {researchSnapshot.verifiedWindow}
+              </p>
 
               <div className="p-3 bg-white border border-[#e7e8df] rounded-xl space-y-1">
                 <span className="inline-block px-2 py-0.5 rounded text-[10px] bg-[#eaf1e1] text-[#678447]">官方目录</span>
@@ -79,7 +83,7 @@ export const Footer: React.FC = () => {
               <div className="p-3 bg-[#f7f1e4] border border-[#eadebf] rounded-xl text-[11px] text-[#9b7f48]">
                 <strong>当前数据边界说明：</strong>
                 <p className="mt-1">
-                  目前官方目录为静态整理，价格、营业时间与现场实际供应尚未现场核验。欢迎同学们通过“资料共建”补充真实线索。
+                  截至 {researchSnapshot.verifiedDate}，已在{researchSnapshot.verifiedWindow}完成 {researchSnapshot.verifiedDishCount} 道堂食菜品的现场价目牌核验并导入正式目录；其余窗口的价格、营业时间与供应情况尚未逐项核验。欢迎同学们通过“资料共建”补充真实线索。
                 </p>
               </div>
             </div>

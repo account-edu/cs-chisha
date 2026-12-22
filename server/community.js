@@ -92,12 +92,13 @@ export async function communityRoute({ store, session, method, url, input }) {
   if (name === '/api/me/favorites' && method === 'GET') return reply(userFor(store, session).favorites);
   if (name === '/api/me/favorites' && method === 'PUT') {
     const user = userFor(store, session);
-    if (!['stall', 'dish', 'review'].includes(input.kind) || typeof input.favorite !== 'boolean') fail('收藏参数不正确');
+    if (!['stall', 'dish', 'review', 'canteen'].includes(input.kind) || typeof input.favorite !== 'boolean') fail('收藏参数不正确');
     const id = text(input.id, '收藏对象');
     if (input.favorite) {
       if (input.kind === 'stall') findStall(store, id);
       if (input.kind === 'dish' && !store.stalls.some(s => s.campusId === campusId && s.dishes.some(d => d.id === id))) fail('菜品不存在', 404);
       if (input.kind === 'review') findReview(store, id);
+      if (input.kind === 'canteen' && !(store.maps[campusId]?.places || []).some(p => p.id === id)) fail('食堂不存在', 404);
     }
     user.favorites ??= { stallIds: [], dishIds: [] };
     const key = input.kind + 'Ids';
@@ -134,6 +135,12 @@ export async function communityRoute({ store, session, method, url, input }) {
       && (!url.searchParams.get('stallId') || r.stallId === url.searchParams.get('stallId'))
       && (!url.searchParams.get('dishId') || r.dishId === url.searchParams.get('dishId')));
     return reply(rows.slice(offset, offset + limit).map(r => publicReview(store, r, session)));
+  }
+  const singleReviewMatch = name.match(/^\/api\/reviews\/([^/]+)$/);
+  if (singleReviewMatch && method === 'GET') {
+    const review = store.reviews.find(r => r.id === singleReviewMatch[1] && r.status === 'active');
+    if (!review) fail('评价不存在或已删除', 404);
+    return reply(publicReview(store, review, session));
   }
   if (name === '/api/reviews' && method === 'POST') {
     const user = userFor(store, session);
