@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { Link, useRouter } from '../../context/RouterContext';
 import { TasteProfile, UserRole } from '../../types';
 import {
   User,
@@ -24,11 +25,18 @@ export const UserProfileView: React.FC = () => {
     diningHistory,
     addDiningRecord,
     stalls,
-    setSelectedStall,
     openAuthModal,
   } = useApp();
+  const { route, navigate } = useRouter();
+  const openStall = (stall: { id: string }) => navigate({ name: 'stall', stallId: stall.id });
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'favorites'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'favorites'>(
+    route.name === 'me' && route.tab ? route.tab : 'profile'
+  );
+  const selectTab = (tab: 'profile' | 'history' | 'favorites') => {
+    setActiveTab(tab);
+    navigate({ name: 'me', tab }, { replace: true });
+  };
 
   // Local state for taste profile editing
   const [profile, setProfile] = useState<TasteProfile>(
@@ -58,6 +66,10 @@ export const UserProfileView: React.FC = () => {
     });
     setShowAddDiningModal(false); setNewDiningComment('');
   }, [currentUser?.id, currentUser?.tasteProfile]);
+
+  useEffect(() => {
+    if (route.name === 'me') setActiveTab(route.tab ?? 'profile');
+  }, [route]);
 
   if (!currentUser) {
     return (
@@ -184,7 +196,7 @@ export const UserProfileView: React.FC = () => {
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 text-sm font-bold pb-2">
         <button
-          onClick={() => setActiveTab('profile')}
+          onClick={() => selectTab('profile')}
           className={`px-4 py-2 rounded-xl transition flex items-center gap-1.5 ${
             activeTab === 'profile'
               ? 'bg-orange-600 text-white shadow-xs'
@@ -196,7 +208,7 @@ export const UserProfileView: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('history')}
+          onClick={() => selectTab('history')}
           className={`px-4 py-2 rounded-xl transition flex items-center gap-1.5 ${
             activeTab === 'history'
               ? 'bg-orange-600 text-white shadow-xs'
@@ -208,7 +220,7 @@ export const UserProfileView: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('favorites')}
+          onClick={() => selectTab('favorites')}
           className={`px-4 py-2 rounded-xl transition flex items-center gap-1.5 ${
             activeTab === 'favorites'
               ? 'bg-orange-600 text-white shadow-xs'
@@ -455,7 +467,7 @@ export const UserProfileView: React.FC = () => {
               {favoriteStallsList.map((stall) => (
                 <div
                   key={stall.id}
-                  onClick={() => setSelectedStall(stall)}
+                  onClick={() => openStall(stall)}
                   className="p-3.5 rounded-2xl border border-slate-200 hover:border-orange-300 flex items-center gap-3.5 cursor-pointer hover:bg-orange-50/20 transition"
                 >
                   <img
@@ -483,9 +495,11 @@ export const UserProfileView: React.FC = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {favoriteDishesList.map((dish) => (
-                <div
+                <Link
                   key={dish.id}
-                  className="p-3 rounded-2xl border border-slate-200 flex items-center gap-3"
+                  to={{ name: 'stall', stallId: dish.stallId }}
+                  aria-label={`查看档口：${dish.stallName}`}
+                  className="p-3 rounded-2xl border border-slate-200 flex items-center gap-3 hover:border-orange-300 hover:bg-orange-50/20 transition"
                 >
                   <img
                     src={dish.imageUrl}
@@ -497,7 +511,7 @@ export const UserProfileView: React.FC = () => {
                     <p className="text-[11px] text-orange-600 font-bold">¥{dish.price}</p>
                     <p className="text-[10px] text-slate-400 truncate">{dish.stallName}</p>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
