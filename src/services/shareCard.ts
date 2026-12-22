@@ -1,7 +1,12 @@
 import type { Review } from '../types';
+import { drawQrToCanvas } from './qrCode.ts';
 
 const WIDTH = 720;
 const FONT_STACK = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+
+export function reviewShareUrl(reviewId: string, origin = window.location.origin): string {
+  return `${origin}/reviews/${encodeURIComponent(reviewId)}`;
+}
 
 function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -98,7 +103,10 @@ function drawShareCard(review: Review, photo: HTMLImageElement | null): HTMLCanv
   const boxY = photo ? 524 : 264;
   const boxH = lines.length * 28 + 36;
   const reviewerY = boxY + boxH + 48;
-  const footerLineY = reviewerY + 48;
+  const qrSize = 112;
+  const qrX = WIDTH - 60 - qrSize;
+  const qrY = reviewerY - 34;
+  const footerLineY = Math.max(reviewerY + 48, qrY + qrSize + 18);
   const footerTextY = footerLineY + 28;
   const height = Math.max(680, footerTextY + 34);
 
@@ -205,6 +213,16 @@ function drawShareCard(review: Review, photo: HTMLImageElement | null): HTMLCanv
   ctx.font = `12px ${FONT_STACK}`;
   ctx.fillText(String(review.userDepartment || '学生认证'), 116, reviewerY + 18);
 
+  // 分享二维码：使用真实评价详情链接，写入下载卡片
+  ctx.fillStyle = '#ffffff';
+  roundRectPath(ctx, qrX - 6, qrY - 6, qrSize + 12, qrSize + 12, 12);
+  ctx.fill();
+  drawQrToCanvas(ctx, reviewShareUrl(review.id), qrX, qrY, qrSize, {
+    foreground: '#0f172a',
+    background: '#ffffff',
+    quietZone: 2,
+  });
+
   // 页脚
   ctx.strokeStyle = '#f1f5f9';
   ctx.lineWidth = 1;
@@ -216,7 +234,7 @@ function drawShareCard(review: Review, photo: HTMLImageElement | null): HTMLCanv
   ctx.font = `12px ${FONT_STACK}`;
   ctx.fillText('吃啥 · 上海师范大学奉贤校区', 60, footerTextY);
   ctx.textAlign = 'right';
-  ctx.fillText('真实同学评价', WIDTH - 60, footerTextY);
+  ctx.fillText('扫码查看同学评价', WIDTH - 60, footerTextY);
   ctx.textAlign = 'left';
 
   return canvas;

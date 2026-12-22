@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Review } from '../../types';
 import { useApp } from '../../context/AppContext';
-import { createShareCardBlob, downloadBlob, shareCardFilename } from '../../services/shareCard';
+import { createShareCardBlob, downloadBlob, reviewShareUrl, shareCardFilename } from '../../services/shareCard';
+import { qrDataUrl } from '../../services/qrCode';
 import {
   Share2,
   Copy,
   Check,
-  QrCode,
   Download,
   Star,
   Quote,
@@ -23,7 +23,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ review, onClose 
   const [copied, setCopied] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
 
-  const shareUrl = `${window.location.origin}/reviews/${encodeURIComponent(review.id)}`;
+  const shareUrl = reviewShareUrl(review.id);
+  const qrCodeDataUrl = useMemo(() => qrDataUrl(shareUrl, 3, 2), [shareUrl]);
 
   const handleSaveImage = async () => {
     if (savingImage) return;
@@ -144,8 +145,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ review, onClose 
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                  <QrCode className="w-3.5 h-3.5 text-slate-600" />
+                <div className="flex flex-col items-center gap-1 text-[10px] text-slate-400">
+                  <img
+                    src={qrCodeDataUrl}
+                    alt="评价分享二维码"
+                    className="w-20 h-20 rounded-lg bg-white p-0.5 border border-slate-200"
+                  />
                   <span>扫码查看详情</span>
                 </div>
               </div>
