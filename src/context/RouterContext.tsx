@@ -68,9 +68,12 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         : { from: current };
     }
 
+    const pathChanged = target.split('?')[0] !== window.location.pathname;
     if (options.replace) window.history.replaceState(state, '', target);
     else window.history.pushState(state, '', target);
     setLocation(readLocation());
+    // 仅页面路径变化时回顶；同页 query 同步（搜索词、个人中心标签）不打断浏览位置
+    if (pathChanged && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
   }, []);
 
   const back = useCallback(() => {

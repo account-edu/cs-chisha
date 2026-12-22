@@ -25,7 +25,7 @@ test('选餐结果卡片可进入所属档口并返回发现首页', async t => 
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.goto(base);
   await page.getByLabel('就餐餐次').selectOption('lunch');
   await page.getByLabel('预算上限（元）', { exact: true }).fill('15');
   await page.getByRole('button', { name: /提交选餐条件/ }).click();
@@ -74,7 +74,7 @@ test('收藏菜品卡片可进入所属档口并返回个人中心收藏夹（�
   });
   assert.equal(loginResponse.status(), 200, '浏览器会话应在测试 Web 上登录成功');
   const page = await context.newPage();
-  await page.goto(base + '/me?tab=favorites', { waitUntil: 'networkidle' });
+  await page.goto(base + '/me?tab=favorites');
   await page.getByText('收藏的菜品 (1)').waitFor();
   const link = page.getByRole('link', { name: '查看档口：测试窗口' });
   assert.equal(await link.getAttribute('href'), '/stalls/' + stall.id);
