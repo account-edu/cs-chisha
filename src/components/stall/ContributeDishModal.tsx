@@ -80,7 +80,7 @@ export const ContributeDishModal: React.FC = () => {
               <PlusCircle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-base">自主上报新菜品 / 菜单</h3>
+              <h3 className="font-bold text-slate-900 text-base">自主上报新菜品</h3>
               <p className="text-xs text-slate-500">
                 人人共建校园美食库，提交后经管理员审核即可全网呈现
               </p>
