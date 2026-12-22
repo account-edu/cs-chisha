@@ -83,7 +83,7 @@ export const UserProfileView: React.FC = () => {
         </div>
         <h2 className="text-xl font-bold text-slate-900">请先登录或验证内测邀请码</h2>
         <p className="text-xs text-slate-500 max-w-sm mx-auto">
-          登录后可记录个人口味习惯、管理就餐记录与收藏档口，享受精准AI定制推荐。
+          登录后可记录个人口味习惯、管理就餐记录与收藏档口，获得按口味和预算的推荐。
         </p>
         <button
           onClick={() => openAuthModal('login')}
@@ -243,10 +243,10 @@ export const UserProfileView: React.FC = () => {
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-orange-500" />
-              <span>定制你的专属 AI 口味雷达 (实时影响下顿推荐)</span>
+            <span>定制你的口味与预算偏好（用于下顿推荐）</span>
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              AI 会时刻根据你的口味偏好与忌口食材，过滤不适宜菜品并优先匹配最爱的风味。
+            系统会按你的口味偏好、预算和忌口食材筛选菜品，并优先匹配喜欢的风味。
             </p>
           </div>
 
@@ -326,7 +326,7 @@ export const UserProfileView: React.FC = () => {
           {/* Disliked Ingredients Tag Editor */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              过敏 / 忌口食材清单 (AI坚决避开)：
+            过敏 / 忌口食材清单（推荐时优先避开）：
             </label>
             <div className="flex flex-wrap gap-2 mb-2">
               {profile.dislikedIngredients.map((tag) => (
@@ -405,7 +405,7 @@ export const UserProfileView: React.FC = () => {
               className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 transition"
             >
               <Save className="w-4 h-4" />
-              <span>保存个人画像并同步至 AI</span>
+              <span>保存个人口味画像</span>
             </button>
           </div>
         </form>
@@ -418,7 +418,7 @@ export const UserProfileView: React.FC = () => {
             <div>
               <h3 className="text-base font-bold text-slate-900">过往就餐与真实反馈</h3>
               <p className="text-xs text-slate-500">
-                每一条就餐记录都会被 AI 消化，作为平衡热量与预测下一顿偏好的重要线索
+          每一条就餐记录都会保存下来，作为回顾饮食和调整推荐偏好的线索
               </p>
             </div>
             <button

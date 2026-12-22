@@ -314,7 +314,7 @@ export const CampusHierarchySelector: React.FC<CampusHierarchySelectorProps> = (
             </button>
           )
         ) : activeTab === 'ai' ? (
-          <span className="font-semibold text-[#234d40]">下一顿 · 智能推荐</span>
+            <span className="font-semibold text-[#234d40]">下一顿 · 按口味和预算推荐</span>
         ) : activeTab === 'reviews' ? (
           <span className="font-semibold text-[#234d40]">同学就餐评价</span>
         ) : activeTab === 'profile' ? (
