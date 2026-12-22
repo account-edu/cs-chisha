@@ -25,6 +25,7 @@ const loginAttempts = new Map();
 const adminAccounts = [
   [env.ADMIN_USERNAME, env.ADMIN_PASSWORD],
   [env.ADMIN_SECONDARY_USERNAME, env.ADMIN_SECONDARY_PASSWORD],
+  [env.ADMIN_TERTIARY_USERNAME, env.ADMIN_TERTIARY_PASSWORD],
 ].filter(([username, password]) => username && password);
 
 let store = storage ? await storage.load() : await loadStore(storeFile, mapsSeedFile);

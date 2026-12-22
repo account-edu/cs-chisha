@@ -30,10 +30,10 @@ Cloudflare 安装锁文件中的依赖后执行构建命令。测试失败时停
 
 1. 用 Node.js 22 或更新版本执行 `npm ci`、`npm run build`、`npm test` 和 `npm run test:cloud`。
 2. 执行 `npx wrangler login`，在浏览器授权正确的 Cloudflare 账号。首次使用 Workers 时，在控制台启用账号的 `workers.dev` 子域名。
-3. 准备一个仅本机可读、且不在仓库中的 JSON 密钥文件。设置 `ADMIN_USERNAME`、`ADMIN_PASSWORD`；需要第二个管理员时另外设置 `ADMIN_SECONDARY_USERNAME`、`ADMIN_SECONDARY_PASSWORD`。线上使用独立的长随机密码。
+3. 准备一个仅本机可读、且不在仓库中的 JSON 密钥文件。设置 `ADMIN_USERNAME`、`ADMIN_PASSWORD`；需要第二个管理员时另外设置 `ADMIN_SECONDARY_USERNAME`、`ADMIN_SECONDARY_PASSWORD`；需要第三个管理员时设置 `ADMIN_TERTIARY_USERNAME`、`ADMIN_TERTIARY_PASSWORD`。线上使用独立的长随机密码。
 4. 首次部署时执行 `npm run deploy:cloud -- --secrets-file <密钥文件路径>`。已配置生产密钥时可使用 `npm run deploy:cloud`。密码作为 Cloudflare Secret 保存。
 5. 在外网浏览器打开首页并检查 `/api/health`。由管理者登录「后台管理 → 食堂与窗口」，在实际窗口录入经核对的菜品。另一台设备打开同一个网址并刷新，确认能读到这条菜品。
 
-如需更换管理员密码，执行 `npx wrangler secret put ADMIN_PASSWORD` 或对应的第二账号命令。在运营中保留本地菜单证据，避免上传测试数据。修改 Worker 时保留 `ChishaBackend` 的绑定和迁移标签，改名或删除按 Cloudflare 的 Durable Object 迁移流程处理。
+如需更换管理员密码，执行 `npx wrangler secret put ADMIN_PASSWORD` 或对应的第二/第三账号命令（`ADMIN_TERTIARY_USERNAME`、`ADMIN_TERTIARY_PASSWORD`）。在运营中保留本地菜单证据，避免上传测试数据。修改 Worker 时保留 `ChishaBackend` 的绑定和迁移标签，改名或删除按 Cloudflare 的 Durable Object 迁移流程处理。
 
 发布发现异常时，在 Cloudflare Worker 的 Deployments 页面回滚到上一可用版本，再在 GitHub 修正或回退对应提交。代码回滚不会恢复数据库内容。
