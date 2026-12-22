@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Review } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { createShareCardBlob, downloadBlob, shareCardFilename } from '../../services/shareCard';
 import {
   Share2,
   Copy,
@@ -20,10 +21,25 @@ interface ShareCardModalProps {
 export const ShareCardModal: React.FC<ShareCardModalProps> = ({ review, onClose }) => {
   const { showToast } = useApp();
   const [copied, setCopied] = useState(false);
+  const [savingImage, setSavingImage] = useState(false);
 
   const shareUrl = `https://chisha.campus.edu/review/${review.id}?stall=${encodeURIComponent(
     review.stallName
   )}`;
+
+  const handleSaveImage = async () => {
+    if (savingImage) return;
+    setSavingImage(true);
+    try {
+      const blob = await createShareCardBlob(review);
+      downloadBlob(blob, shareCardFilename(review));
+      showToast('分享卡片图片已开始下载', 'success');
+      onClose();
+    } catch {
+      showToast('生成分享卡片图片失败，请稍后重试', 'error');
+      setSavingImage(false);
+    }
+  };
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(shareUrl);
@@ -162,14 +178,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ review, onClose 
           {/* Action buttons */}
           <div className="mt-4 flex gap-2">
             <button
-              onClick={() => {
-                showToast('精美分享长图已保存到相册', 'success');
-                onClose();
-              }}
-              className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+              onClick={handleSaveImage}
+              disabled={savingImage}
+              className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-wait text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition"
             >
               <Download className="w-4 h-4" />
-              <span>保存卡片图片</span>
+              <span>{savingImage ? '生成中…' : '保存卡片图片'}</span>
             </button>
             <button
               onClick={onClose}
