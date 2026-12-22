@@ -13,6 +13,7 @@ export type AppRoute =
   | { name: 'stall'; stallId: string }
   | { name: 'nextMeal' }
   | { name: 'reviews' }
+  | { name: 'review'; reviewId: string }
   | { name: 'me'; tab?: MeTab }
   | { name: 'notFound'; path: string };
 
@@ -86,6 +87,10 @@ export function parseRoute(pathname: string, search = ''): AppRoute {
     const stallId = validId(decoded);
     return stallId ? { name: 'stall', stallId } : notFound();
   }
+  if (first === 'reviews') {
+    const reviewId = validId(decoded);
+    return reviewId ? { name: 'review', reviewId } : notFound();
+  }
   return notFound();
 }
 
@@ -99,6 +104,7 @@ export function buildPath(route: AppRoute): string {
     case 'stall': return `/stalls/${encodeURIComponent(route.stallId)}`;
     case 'nextMeal': return '/next-meal';
     case 'reviews': return '/reviews';
+    case 'review': return `/reviews/${encodeURIComponent(route.reviewId)}`;
     case 'me': return route.tab ? `/me?tab=${route.tab}` : '/me';
     case 'notFound': return route.path || '/';
   }
