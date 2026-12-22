@@ -35,7 +35,9 @@ HTTP 200 响应为 `{requestId, result}`。结果字段如下。
 | `result.candidates` | 1 至 3 条正式快照，保持 M02 的排序 | 空数组 |
 | `result.reasonCode` | `null` | `catalog_empty`、`no_match`、`over_budget`、`evidence_insufficient`、`no_supply` 之一 |
 
-快照包含 `dishId`、`name`、`spec`、`canteenName`、`stallName`、`isDemo:false`、`price:{amountFen,channel,source,sourceType,checkedAt}` 和 `supply:{status}`，可附 `floor`、`windowNumber`。价格为整数分，必须对应本次筛选使用的渠道和来源，本轮正式筛选使用 `dine_in`。目录可另标 `takeaway`，外卖价不参与正式预算比较。来源类型为 `stall_declared`、`platform_menu` 或 `user_report`，实际证据仍须已核验并在适用范围内。正式候选供应为 `available` 或 `unknown`。后者须提示待确认。M03 保留 M01 的本次提交条件用于回填，不从候选推断忌口。
+快照包含 `dishId`、`name`、`spec`、`canteenName`、`stallName`、`isDemo:false`、`price:{amountFen,channel,source,sourceType,checkedAt}` 和 `supply:{status}`，可附 `floor`、`windowNumber`。价格为整数分，必须对应本次筛选使用的渠道和来源，本轮正式筛选使用 `dine_in`。目录可另标 `takeaway`，外卖价不参与正式预算比较。来源类型为 `stall_declared`、`platform_menu` 或 `user_report`，实际证据仍须已核验并在适用范围内。正式候选供应为 `available` 或 `unknown`；`unknown` 保留在快照中供接口校验和后台核验，学生端卡片不展示供应字段。M03 保留 M01 的本次提交条件用于回填，不从候选推断忌口。
+
+快照中的规格、窗口/档口、价格渠道、来源、核验时间和供应状态用于 M03 契约校验与后台核验；学生端展示按 M03 AC-01 只显示菜名、档口、价格、食堂、楼层。
 
 | 原因 | 判定 |
 |---|---|
