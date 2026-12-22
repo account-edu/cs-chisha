@@ -41,9 +41,8 @@ export const AIRecommender: React.FC = () => {
 
   const [activeMode, setActiveMode] = useState<'smart' | 'chat' | 'roulette'>('smart');
 
-  const [aiConsentUserId, setAiConsentUserId] = useState<string | null>(null);
-  const allowAI = !!currentUser && aiConsentUserId === currentUser.id;
-  useEffect(() => { setAiConsentUserId(null); }, [currentUser?.id]);
+  // 2026-12-21: M06 AI 排序移出 MVP2 本轮（#100/#101）。
+  // 学生端不提供 DeepSeek 授权入口，本页请求固定走规则；后端适配器与测试作为技术储备保留。
 
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -71,7 +70,7 @@ export const AIRecommender: React.FC = () => {
     requestRecommendations({
       query: '为我推荐适合下一顿的菜品',
       campusId: selectedCampus.id,
-      allowAI: allowAI && !!currentUser,
+      allowAI: false,
       tasteProfile: currentUser?.tasteProfile,
       diningHistory,
       candidates: allDishes.map(({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName }) => ({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName })),
@@ -86,7 +85,7 @@ export const AIRecommender: React.FC = () => {
     return () => { active = false; };
   // Recommendation is requested when this page opens or its user/campus context changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCampus?.id, currentUser?.id, currentUser?.tasteProfile, allDishes, allowAI]);
+  }, [selectedCampus?.id, currentUser?.id, currentUser?.tasteProfile, allDishes]);
 
   // Derive smart personalized recommendations based on profile & past history:
   // e.g. User taste is "微辣/清淡", past meal was spicy, so recommend soup or mild noodles
@@ -111,7 +110,7 @@ export const AIRecommender: React.FC = () => {
       const result = await requestRecommendations({
         query,
         campusId: selectedCampus?.id || '',
-        allowAI: allowAI && !!currentUser,
+        allowAI: false,
         tasteProfile: currentUser?.tasteProfile,
         diningHistory,
         candidates: allDishes.map(({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName }) => ({ id, name, price, taste, tasteTags, ingredients, imageUrl, stallName })),
@@ -156,10 +155,7 @@ export const AIRecommender: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <label className="mb-3 flex items-start gap-2 text-xs text-slate-600">
-        <input type="checkbox" checked={allowAI} onChange={event => setAiConsentUserId(event.target.checked ? currentUser?.id || null : null)} disabled={!currentUser} />
-        本次允许DeepSeek处理选餐描述和候选菜品。不会自动附带账号、偏好档案或就餐记录；未登录或未勾选时使用规则推荐。
-      </label>
+      <p className="mb-3 text-xs text-slate-500">本轮使用规则推荐，不调用外部模型。</p>
       {/* Top Banner */}
       <div className="bg-[#eaf0eb] rounded-[28px] p-6 sm:p-8 text-[#20392b] relative overflow-hidden">
         <div className="absolute -right-12 -top-24 w-72 h-72 rounded-full border-[38px] border-white/40" />
@@ -217,7 +213,7 @@ export const AIRecommender: React.FC = () => {
             }`}
           >
             <Bot className="w-3.5 h-3.5 text-amber-500" />
-            <span>AI 干饭百事通对话</span>
+            <span>干饭百事通对话</span>
           </button>
 
           <button
@@ -324,7 +320,7 @@ export const AIRecommender: React.FC = () => {
                 🤖
               </div>
               <div>
-                <h4 className="font-bold text-slate-900 text-sm">校园干饭百事通 AI 对话助手</h4>
+                <h4 className="font-bold text-slate-900 text-sm">校园干饭百事通对话助手</h4>
                 <p className="text-[11px] text-emerald-600 flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   奉贤校区食堂 · 告诉我口味和预算
@@ -349,7 +345,7 @@ export const AIRecommender: React.FC = () => {
                       : 'bg-orange-600 text-white'
                   }`}
                 >
-                  {msg.sender === 'user' ? '我' : 'AI'}
+                  {msg.sender === 'user' ? '我' : '助手'}
                 </div>
 
                 <div
@@ -405,13 +401,13 @@ export const AIRecommender: React.FC = () => {
             {isTyping && (
               <div className="flex gap-3 max-w-[80%]">
                 <div className="w-8 h-8 rounded-full bg-orange-600 text-white flex items-center justify-center text-xs">
-                  AI
+                  助手
                 </div>
                 <div className="p-3 bg-white border border-slate-200 rounded-2xl text-xs text-slate-500 flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" />
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce delay-100" />
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce delay-200" />
-                  <span>AI 正在翻阅各档口配料表与过往评价...</span>
+                  <span>正在按规则筛选各档口菜品...</span>
                 </div>
               </div>
             )}
