@@ -135,6 +135,12 @@ export async function communityRoute({ store, session, method, url, input }) {
       && (!url.searchParams.get('dishId') || r.dishId === url.searchParams.get('dishId')));
     return reply(rows.slice(offset, offset + limit).map(r => publicReview(store, r, session)));
   }
+  const singleReviewMatch = name.match(/^\/api\/reviews\/([^/]+)$/);
+  if (singleReviewMatch && method === 'GET') {
+    const review = store.reviews.find(r => r.id === singleReviewMatch[1] && r.status === 'active');
+    if (!review) fail('评价不存在或已删除', 404);
+    return reply(publicReview(store, review, session));
+  }
   if (name === '/api/reviews' && method === 'POST') {
     const user = userFor(store, session);
     const stall = findStall(store, input.stallId);
