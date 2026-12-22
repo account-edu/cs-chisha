@@ -78,3 +78,17 @@ test('档口返回文案按来源页决定，无来源时按兜底去向', () =>
   assert.equal(backLabel(null, fallback), '返回食堂');
   assert.equal(backLabel(null, { name: 'stalls' }), '返回窗口列表');
 });
+
+test('个人中心收藏标签写入公开路由并可往返', () => {
+  const route = parseRoute('/me', '?tab=favorites');
+  assert.deepEqual(route, { name: 'me', tab: 'favorites' });
+  assert.equal(buildPath(route), '/me?tab=favorites');
+  assert.deepEqual(parseRoute('/me', '?tab=unknown&email=a%40b.c'), { name: 'me' });
+  assert.equal(buildPath({ name: 'me', tab: 'history' }), '/me?tab=history');
+  assert.equal(buildPath({ name: 'me' }), '/me');
+});
+
+test('来源页为发现首页或收藏页时返回文案正确', () => {
+  assert.equal(backLabel('/', { name: 'canteen', canteenId: 'canteen-ziteng' }), '返回发现首页');
+  assert.equal(backLabel('/me?tab=favorites', { name: 'canteens' }), '返回个人中心');
+});

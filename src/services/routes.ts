@@ -2,6 +2,8 @@
 // 只描述「页面级」导航：档口、食堂、窗口列表、推荐、评价、个人中心。
 // 登录/投稿/管理等弹窗仍是页内状态，不进入 URL；个人数据不进入 URL。
 
+export type MeTab = 'profile' | 'history' | 'favorites';
+
 export type AppRoute =
   | { name: 'home' }
   | { name: 'map'; placeId?: string }
@@ -11,8 +13,10 @@ export type AppRoute =
   | { name: 'stall'; stallId: string }
   | { name: 'nextMeal' }
   | { name: 'reviews' }
-  | { name: 'me' }
+  | { name: 'me'; tab?: MeTab }
   | { name: 'notFound'; path: string };
+
+const ME_TABS: readonly MeTab[] = ['profile', 'history', 'favorites'];
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const QUERY_MAX = 100;
@@ -62,7 +66,12 @@ export function parseRoute(pathname: string, search = ''): AppRoute {
     }
     if (first === 'next-meal') return { name: 'nextMeal' };
     if (first === 'reviews') return { name: 'reviews' };
-    if (first === 'me') return { name: 'me' };
+    if (first === 'me') {
+      const tab = params.get('tab');
+      return tab && (ME_TABS as readonly string[]).includes(tab)
+        ? { name: 'me', tab: tab as MeTab }
+        : { name: 'me' };
+    }
     return notFound();
   }
 
@@ -90,7 +99,7 @@ export function buildPath(route: AppRoute): string {
     case 'stall': return `/stalls/${encodeURIComponent(route.stallId)}`;
     case 'nextMeal': return '/next-meal';
     case 'reviews': return '/reviews';
-    case 'me': return '/me';
+    case 'me': return route.tab ? `/me?tab=${route.tab}` : '/me';
     case 'notFound': return route.path || '/';
   }
 }
@@ -115,6 +124,7 @@ const BACK_LABELS: Array<{ prefix: string; label: string }> = [
 
 // 档口页「返回」按钮文案：优先按来源页，其次按兜底去向
 export function backLabel(from: string | null | undefined, fallback: AppRoute): string {
+  if (from === '/') return '返回发现首页';
   if (from) {
     const hit = BACK_LABELS.find(item => from === item.prefix || from.startsWith(item.prefix));
     if (hit) return hit.label;

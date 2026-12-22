@@ -24,6 +24,8 @@ import {
   PRESET_TASTE_OPTIONS,
   submitMvp2Recommendations,
 } from '../../services/campusData';
+import { Link } from '../../context/RouterContext';
+import { resolveCandidateStallId } from '../../services/stallLinks';
 
 interface SelectionSubmission {
   request: Mvp2RecommendationRequest;
@@ -44,19 +46,31 @@ interface FormalCatalogPanelProps {
   onResultHandOff?: (payload: SelectionSubmission & { response: Mvp2RecommendationResponse }) => void;
 }
 
-function StudentDishCard({ name, stallName, canteenName, floor, priceFen }: {
+function StudentDishCard({ name, stallName, canteenName, floor, priceFen, stallId }: {
   name: string;
   stallName?: string;
   canteenName?: string;
   floor?: string | null;
   priceFen: number | null;
+  stallId?: string | null;
 }) {
   const price = formatCatalogPrice(priceFen);
+  const positionText = [stallName, canteenName, floor].filter(Boolean).join(' · ');
   return (
     <article className="flex items-start justify-between gap-3 p-4">
       <div className="min-w-0 space-y-1">
         <h3 className="break-words text-sm font-bold text-[#253a32]">{name}</h3>
-        <p className="text-xs text-[#617158]">{[stallName, canteenName, floor].filter(Boolean).join(' · ')}</p>
+        {stallId ? (
+          <Link
+            to={{ name: 'stall', stallId }}
+            aria-label={`查看档口：${stallName || positionText}`}
+            className="inline-block max-w-full break-words text-xs text-[#617158] underline decoration-[#cfd8c4] underline-offset-2 hover:text-[#234d40] hover:decoration-[#234d40]"
+          >
+            {positionText || '查看档口'}
+          </Link>
+        ) : (
+          <p className="text-xs text-[#617158]">{positionText}</p>
+        )}
       </div>
       <span className={`shrink-0 whitespace-nowrap font-bold ${price.isUnknown ? 'text-xs text-amber-800' : 'text-sm text-[#bd4a2f]'}`}>
         {price.text}
@@ -569,6 +583,13 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                     canteenName={item.canteenName}
                     floor={item.floor}
                     priceFen={item.priceFen}
+                    stallId={resolveCandidateStallId({
+                      stallId: item.stallId,
+                      specId: item.specId,
+                      dishId: item.dishId,
+                      stallName: item.stallName,
+                      canteenName: item.canteenName,
+                    }, catalogItems, stalls)}
                   />
                 ))}
               </div>
@@ -816,17 +837,21 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                           匹配成功（共 {recommendationResult.result.candidates.length} 条正式规格）
                         </span>
                       </div>
-                      {recommendationResult.result.candidates.map((cand) => (
-                        <div key={cand.dishId} className="rounded-lg border border-[#e3e9d9] bg-[#fafbf7]">
-                          <StudentDishCard
-                            name={cand.name}
-                            stallName={cand.stallName}
-                            canteenName={cand.canteenName}
-                            floor={cand.floor}
-                            priceFen={cand.price.amountFen}
-                          />
-                        </div>
-                      ))}
+                      {recommendationResult.result.candidates.map((cand) => {
+                        const stallId = resolveCandidateStallId(cand, catalogItems, stalls);
+                        return (
+                          <div key={cand.dishId} className="rounded-lg border border-[#e3e9d9] bg-[#fafbf7]">
+                            <StudentDishCard
+                              name={cand.name}
+                              stallName={cand.stallName}
+                              canteenName={cand.canteenName}
+                              floor={cand.floor}
+                              priceFen={cand.price.amountFen}
+                              stallId={stallId}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="rounded-lg bg-amber-50/80 border border-amber-200 p-3 space-y-1.5 text-amber-950">
