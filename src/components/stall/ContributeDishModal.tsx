@@ -164,7 +164,7 @@ export const ContributeDishModal: React.FC = () => {
           {/* Ingredients Breakdown */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              主配食材明细 (逗号隔开，供AI精准推荐)：
+            主配食材明细（逗号隔开，用于口味和忌口筛选）：
             </label>
             <input
               type="text"
@@ -174,7 +174,7 @@ export const ContributeDishModal: React.FC = () => {
               className="w-full text-xs p-3 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
             />
             <p className="text-[11px] text-slate-400 mt-1">
-              详细的食材信息有助于AI帮助对香菜、花生等忌口同学避雷。
+            详细的食材信息有助于按忌口筛选，例如避开香菜、花生等。
             </p>
           </div>
 

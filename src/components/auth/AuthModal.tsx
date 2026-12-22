@@ -138,7 +138,7 @@ export const AuthModal: React.FC = () => {
                 <span className="text-4xl block mb-2">🍱</span>
                 <h3 className="text-lg font-extrabold text-slate-900">登录 吃啥 ChiSha</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  校园美食真实评价与 AI 智能推荐平台
+                  校园美食真实评价与按口味和预算推荐平台
                 </p>
               </div>
 
@@ -286,7 +286,7 @@ export const AuthModal: React.FC = () => {
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-orange-500" />
-                  <span>初始口味档案 (AI自动调优)：</span>
+              <span>初始口味档案（用于按口味和预算推荐）：</span>
                 </span>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
