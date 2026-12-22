@@ -1,5 +1,7 @@
 # MVP2 M02 规约冷启动校验记录（#31）
 
+> 2026-12-21 范围变更（[#100](https://github.com/account-edu/cs-chisha/issues/100)）：M06 AI 排序已移出 MVP2 本轮。下文中的 `allowAI`、`aiMode` 等字段是当时材料的记录，本文件仅作历史冷启动证据，不作为本轮验收要求。
+
 **确认版复核（2026-11-22）**。下文是历史材料的冷启动记录。已核实其 06 号文件哈希对应 #67 的简版表结构，03 号契约仍取 `64e32cc`。以同版本的[现行契约](../../spec/mvp2/contracts.md)和[单表九栏](../data/menu-workbook-format.md)替换混用材料后，回查规则：只用堂食价，预算相等可入选；无忌口证据则明确返回 `evidence_insufficient`；表格不采集口味，规则同分时按堂食价和规格 ID 固定取前三。已跑 `tests/mvp2-selection-boundaries.test.js` 复验行为。这个补充使用规约核对及自动测试，正文两次 AI 会话仍属于历史记录。
 
 日期：2026-11-22

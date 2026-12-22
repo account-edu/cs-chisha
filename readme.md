@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | **MVP1 · 匿名选餐** | 目录、条件输入、规则筛选、结果与失败重试已接通。第 11 周按原范围和 AC 做人工复核。 | [MVP1 范围](spec/mvp1-scope.md) |
 | **MVP2 · 真实菜单维护** | 已完成单表九栏的 XLSX 预览、确认、待核验、发布与更新。首批菜单已完成线上真实数据验收。 | [MVP2 范围](spec/mvp2/scope.md) · [验收与工单索引](plans/mvp2-issues.md) |
-| **M06 · AI 排序** | 已完成排序接口和模拟回退测试。线上默认走规则推荐，真实模型评测待确定供应商、配置与调用额度。 | [AI 排序规约](spec/mvp2/module-ai.md) · [评测 #61](https://github.com/account-edu/cs-chisha/issues/61) |
+| **M06 · AI 排序（延后）** | 2026-12-21 范围变更：M06 已移出 MVP2 本轮，不纳入验收与演示；既有排序接口、Mock 和 #61 评测记录保留为技术储备，线上与演示默认规则推荐。 | [延后设计](spec/mvp2/module-ai.md) · [范围变更 #100](https://github.com/account-edu/cs-chisha/issues/100) |
 
 ## 如何体验
 
@@ -93,7 +93,7 @@ cs-chisha/
 | **第 7 周 · MVP1 规约** | [最小范围](spec/mvp1-scope.md) · [M01 查询](spec/module-01-catalog.md) · [M02 筛选](spec/module-02-recommend.md) · [M03 展示](spec/module-03-result.md) · [交接契约](spec/mvp1-recommendation-contract.md) |
 | **冷启动记录** | [M01](docs/test/cold-start-02.md) · [M02](docs/test/cold-start-01.md) · [M03](docs/test/cold-start-03.md) |
 | **第 8 周 · 架构与风险** | [架构基线](docs/architecture.md) · [依赖分析](docs/dependency.md) · [菜单存储决策](adr/003-verified-menu-storage.md) · [探针计划](docs/spike/plan.md) |
-| **MVP2 · 规约与实测** | [六个模块的规约入口](spec/mvp2/scope.md) · [菜单表结构](docs/data/menu-workbook-format.md) · [启动与重启验收](docs/test/mvp2-startup.md) · [真实数据全链路](docs/test/mvp2-e2e.md) |
+| **MVP2 · 规约与实测** | [MVP2 规约入口（M01–M05，M06 延后）](spec/mvp2/scope.md) · [菜单表结构](docs/data/menu-workbook-format.md) · [启动与重启验收](docs/test/mvp2-startup.md) · [真实数据全链路](docs/test/mvp2-e2e.md) |
 | **第 11 周 · 人工复核** | 从 [MVP1 范围中的 SCOPE-01 至 SCOPE-04](spec/mvp1-scope.md#演示验收条件) 开始，记录真实菜单匹配、预算与忌口、空目录以及失败重试的实际结果。冷启动记录用于回看规约是否容易独立理解。 |
 
 代码验证可运行 `npm run build`、`npm test` 和 `npm run check:backend`。需要验证 Cloudflare 运行方式时，可在隔离环境运行 `npm run test:cloud`。[通用验收口径](spec/acceptance.md)
@@ -102,4 +102,4 @@ cs-chisha/
 
 每次迭代先更新受影响的范围、模块 Spec 和验收标准（AC）。再按 AC 把任务拆成可独立评审的 Issue，在任务分支先写测试，由人核对断言后实现。PR 附测试证据和 AI 使用说明，完成 Agent 检查与人工评审，再合并、复测并更新看板。[协作规则](AGENTS.md) · [项目看板](https://github.com/users/account-edu/projects/2)
 
-后续先完成第 11 周人工复核，并统一目录、推荐与评价使用的菜品标识。之后推进真实 AI 排序评测，以及把评分、短评和举报接到正式菜品。微信小程序可先作为后续技术探针，验证真机能否跑通「查菜单 → 填预算 → 看结果」。[下一阶段计划](plans/mvp2-next-iteration.md) · [社区范围](spec/mvp2/community-roadmap.md)
+后续先完成第 11 周人工复核，并统一目录、推荐与评价使用的菜品标识。先扩充真实已核验菜品和口味/配料证据，再按 [#101](https://github.com/account-edu/cs-chisha/issues/101) 的条件重新评审 AI 排序；同期把评分、短评和举报接到正式菜品。微信小程序可先作为后续技术探针，验证真机能否跑通「查菜单 → 填预算 → 看结果」。[下一阶段计划](plans/mvp2-next-iteration.md) · [社区范围](spec/mvp2/community-roadmap.md)

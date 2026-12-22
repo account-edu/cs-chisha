@@ -2,6 +2,8 @@
 
 2026-11-24。本轮索引覆盖 #28—#61，共 34 项。已确认范围见 [MVP2 规约](../spec/mvp2/scope.md)，逐项交付和 GitHub 入口见 [Issue 索引](mvp2-issues.md)。
 
+> **2026-12-21 范围变更（[#100](https://github.com/account-edu/cs-chisha/issues/100)）**：M06 AI 排序移出 MVP2 本轮。以下保留 2026-11-24 的历史交付记录；M06 相关条目不再作为本轮验收或下一阶段承诺。阻塞与解除条件见 [#101](https://github.com/account-edu/cs-chisha/issues/101)，前置数据工作见 [#102](https://github.com/account-edu/cs-chisha/issues/102)。
+
 ## 已完成
 
 - 锁定单表九栏、导入核验、目录和规则选餐的契约。M01—M06 有冷启动记录，M06 新增独立验收和三个边界澄清。
@@ -12,7 +14,7 @@
 
 ## 下一阶段
 
-- #61 延续到下一阶段。模拟回退专项通过，真实模型供应商、配置与调用额度待确定。已准备 [评测用例](../docs/test/mvp2-ai-evaluation.md#首轮评测用例)。
-- 先确认供推荐和评价共用的菜品标识，再推进 AI 评测和正式菜品讨论。见 [下一阶段计划](mvp2-next-iteration.md)。
+- #61 的真实模型评测已于 2026-12-03 完成；2026-12-21 决定 M06 移出本轮，下一阶段不启动，后续按 #101 的条件重新评审。
+- 先确认供推荐和评价共用的菜品标识，推进真实数据扩充和正式菜品讨论；AI 排序不并行启动。见 [下一阶段计划](mvp2-next-iteration.md)。
 
 [负责人仓库看板](https://github.com/users/account-edu/projects/2)记录工单状态。

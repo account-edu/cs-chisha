@@ -1,5 +1,7 @@
 # MVP2 可选真实模型评测记录（#61）
 
+> **2026-12-21 范围变更（[#100](https://github.com/account-edu/cs-chisha/issues/100)）**：本记录为 #61 的历史评测证据。M06 AI 排序已移出 MVP2 本轮，本评测不作为 MVP2 本轮验收或开启 AI 排序的依据；重新评审条件见 [#101](https://github.com/account-edu/cs-chisha/issues/101)。
+
 ## 审批与评测范围
 
 2026-12-03，项目协作者在 #61 工作会话中确认「S4 通过，同意按上述额度评测」。本轮使用 [#60 回退与越界验证](https://github.com/account-edu/cs-chisha/issues/60)及[主仓库 M06 规约](../../spec/mvp2/module-ai.md)，评测代码基于主仓库提交 `b6df3a0`。

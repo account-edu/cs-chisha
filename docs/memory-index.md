@@ -1,5 +1,12 @@
 # 项目记忆索引
 
+## 2026-12-21 MVP2 范围调整
+
+- M06 AI 排序移出 MVP2 本轮（#100）；阻塞原因与解除条件见 #101，前置数据工作见 #102。
+- 已更新 `spec/mvp2/scope.md`、`spec/mvp2/contracts.md`、`spec/mvp2/module-ai.md`、`context.md`、`spec/acceptance.md`、`spec/README.md`、`readme.md`、`plans/mvp2-plan.md`、`plans/mvp2-issues.md`、`plans/mvp2-next-iteration.md`，新增 `docs/decisions/002-defer-m06-ai-ranking.md`。
+- 看板 Status 扩展为 Backlog → This Week → In Progress → Review → Blocked → Done；AI 阻塞项 #101 在 Blocked，前置数据项 #102 在 Backlog。
+- 既有排序实现、Mock/回退测试和 #61 真实评测记录保留为历史，不再作为 MVP2 验收；生产与演示默认规则，不调用外部模型。
+
 ## 当前更新（2026-11-04）
 
 - 上游与fork的master均为6c9e02d；PR #2仍为草稿，未合并。

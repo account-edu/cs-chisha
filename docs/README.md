@@ -25,9 +25,10 @@
 | [原型实施与验收](实施与验收.md) | 仅参考原型，不等同当前主应用验收 |
 | [成果整合说明](成果整合说明.md) | 2026-10-19主应用与参考原型的整合历史 |
 | [首期范围决策](decisions/001-fengxian-local-first.md) | 2026-10-15历史选择，当前解释见架构索引 |
+| [M06 延后决策](decisions/002-defer-m06-ai-ranking.md) | 2026-12-21 范围调整：AI 排序移出 MVP2 本轮，阻塞见 #101、前置数据见 #102 |
 | [版本记录](versions.md) | 各轮开发、验证与文档交付 |
 | [记忆索引](memory-index.md) | 供后续协作恢复事实和进度 |
 
 现场采集模板：[field-survey-template.csv](../prototypes/fengxian-local/data/field-survey-template.csv)。
 
-根package版本1.0.0，参考原型为0.1.0；二者不代表SRS中的所有阶段都已完成。真实菜单接入、供应核验、真实AI联调和EXE交付尚未完成。仓库规范以独立文档 PR 提交审阅。
+根package版本1.0.0，参考原型为0.1.0；二者不代表SRS中的所有阶段都已完成。真实菜单已接入首个窗口；M06 AI 排序已移出 MVP2 本轮并延后评审；供应核验、EXE交付等仍未完成。仓库规范以独立文档 PR 提交审阅。
