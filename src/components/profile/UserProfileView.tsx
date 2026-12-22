@@ -29,6 +29,8 @@ export const UserProfileView: React.FC = () => {
     stalls,
     openAuthModal,
     toggleFavoriteCanteen,
+    reviews,
+    toggleFavoriteReview,
   } = useApp();
   const { route, navigate } = useRouter();
   const openStall = (stall: { id: string }) => navigate({ name: 'stall', stallId: stall.id });
@@ -160,6 +162,7 @@ export const UserProfileView: React.FC = () => {
   const favoriteStallsList = stalls.filter((s) => currentUser.favorites.stallIds.includes(s.id));
   const favoriteDishesList = stalls.flatMap((s) => s.dishes).filter((d) => currentUser.favorites.dishIds.includes(d.id));
   const favoriteCanteensList = canteenDirectory.filter((c) => (currentUser.favorites.canteenIds ?? []).includes(c.id));
+  const favoriteReviewsList = reviews.filter((review) => (currentUser.favorites.reviewIds ?? []).includes(review.id));
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -233,7 +236,7 @@ export const UserProfileView: React.FC = () => {
           }`}
         >
           <Heart className="w-4 h-4" />
-          <span>我的收藏夹 ({favoriteStallsList.length + favoriteDishesList.length + favoriteCanteensList.length})</span>
+          <span>我的收藏夹 ({favoriteStallsList.length + favoriteDishesList.length + favoriteCanteensList.length + favoriteReviewsList.length})</span>
         </button>
       </div>
 
@@ -499,6 +502,55 @@ export const UserProfileView: React.FC = () => {
                     >
                       取消收藏
                     </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Favorite Reviews */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
+            <h3 className="text-base font-bold text-slate-900 mb-4">
+              收藏的评价 ({favoriteReviewsList.length})
+            </h3>
+            {favoriteReviewsList.length === 0 ? (
+              <p className="text-xs text-slate-400">还没有收藏评价，可在同学评价卡片上点收藏。</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4">
+                {favoriteReviewsList.map((review) => (
+                  <div
+                    key={review.id}
+                    className="p-3.5 rounded-2xl border border-slate-200 hover:border-orange-300 transition space-y-2"
+                  >
+                    <Link
+                      to={{ name: 'review', reviewId: review.id }}
+                      className="block space-y-1.5"
+                      aria-label={`查看评价：${review.stallName}`}
+                    >
+                      <div className="flex items-center gap-2 flex-wrap text-xs">
+                        <span className="font-semibold text-orange-600">{review.stallName}</span>
+                        {review.dishName && <span className="text-slate-500">{review.dishName}</span>}
+                        <span className="text-amber-500" aria-label={`评分 ${review.rating}`}>
+                          {'★'.repeat(Math.round(review.rating))}
+                          {'☆'.repeat(Math.max(0, 5 - Math.round(review.rating)))}
+                        </span>
+                        <span className="text-slate-400">{Number(review.rating).toFixed(1)} 分</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed line-clamp-2">
+                        “{review.content}”
+                      </p>
+                    </Link>
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{review.userName} · {review.createdAt}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavoriteReview(review.id)}
+                        aria-label={`取消收藏评价：${review.stallName}`}
+                        className="shrink-0 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:border-rose-300 hover:text-rose-600 transition"
+                      >
+                        取消收藏
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
