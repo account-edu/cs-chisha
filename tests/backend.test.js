@@ -85,6 +85,25 @@ test('optional second admin has an independent credential pair and session ident
   assert.equal((await secondClient('/api/admin/stalls')).status, 200);
 });
 
+test('optional third admin can log in without changing the other admin sessions', async t => {
+  const third = { username: 'third-test-admin', password: 'test-only-third-secret' };
+  const { client } = await listen(t, {
+    dataDir: await temporary(t),
+    env: { ...env, ADMIN_TERTIARY_USERNAME: third.username, ADMIN_TERTIARY_PASSWORD: third.password },
+  });
+  const firstClient = client();
+  const thirdClient = client();
+
+  assert.equal((await firstClient('/api/admin/login', 'POST', { username: env.ADMIN_USERNAME, password: env.ADMIN_PASSWORD })).status, 200);
+  assert.equal((await thirdClient('/api/admin/login', 'POST', { username: third.username, password: 'wrong-password' })).status, 401);
+  const login = await thirdClient('/api/admin/login', 'POST', third);
+  assert.equal(login.status, 200);
+  assert.equal(login.body.username, third.username);
+  assert.equal((await firstClient('/api/admin/session')).body.username, env.ADMIN_USERNAME);
+  assert.equal((await thirdClient('/api/admin/session')).body.username, third.username);
+  assert.equal((await thirdClient('/api/admin/stalls')).status, 200);
+});
+
 test('existing authentication, separate admin/user cookies, one-use invitations and concurrent writes', async t => {
   const f = await fixture(t);
   const mixed = f.client();
