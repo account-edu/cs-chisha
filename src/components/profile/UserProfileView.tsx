@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { TasteProfile, UserRole } from '../../types';
+import { canteenDirectory } from '../../data/canteenDirectory';
 import {
   User,
   Settings,
@@ -26,6 +27,7 @@ export const UserProfileView: React.FC = () => {
     addDiningRecord,
     stalls,
     openAuthModal,
+    toggleFavoriteCanteen,
   } = useApp();
   const { route, navigate } = useRouter();
   const openStall = (stall: { id: string }) => navigate({ name: 'stall', stallId: stall.id });
@@ -155,6 +157,7 @@ export const UserProfileView: React.FC = () => {
   // Get user favorite stalls
   const favoriteStallsList = stalls.filter((s) => currentUser.favorites.stallIds.includes(s.id));
   const favoriteDishesList = stalls.flatMap((s) => s.dishes).filter((d) => currentUser.favorites.dishIds.includes(d.id));
+  const favoriteCanteensList = canteenDirectory.filter((c) => (currentUser.favorites.canteenIds ?? []).includes(c.id));
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -228,7 +231,7 @@ export const UserProfileView: React.FC = () => {
           }`}
         >
           <Heart className="w-4 h-4" />
-          <span>我的收藏夹 ({favoriteStallsList.length + favoriteDishesList.length})</span>
+          <span>我的收藏夹 ({favoriteStallsList.length + favoriteDishesList.length + favoriteCanteensList.length})</span>
         </button>
       </div>
 
@@ -458,6 +461,48 @@ export const UserProfileView: React.FC = () => {
       {/* TAB 3: Favorites */}
       {activeTab === 'favorites' && (
         <div className="space-y-6">
+          {/* Favorite Canteens */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
+            <h3 className="text-base font-bold text-slate-900 mb-4">
+              收藏的食堂 ({favoriteCanteensList.length})
+            </h3>
+            {favoriteCanteensList.length === 0 ? (
+              <p className="text-xs text-slate-400">还没有收藏食堂，可在发现页的食堂卡片上点爱心收藏。</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {favoriteCanteensList.map((canteen) => (
+                  <div
+                    key={canteen.id}
+                    className="p-3.5 rounded-2xl border border-slate-200 flex items-center gap-3 hover:border-orange-300 hover:bg-orange-50/20 transition"
+                  >
+                    <Link
+                      to={{ name: 'canteen', canteenId: canteen.id }}
+                      className="flex items-center gap-3 flex-1 min-w-0"
+                      aria-label={`查看食堂：${canteen.name}`}
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-[#eef1e6] text-[#234d40] font-bold flex items-center justify-center shrink-0">
+                        {canteen.number}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[11px] font-semibold text-orange-600">食堂 · {canteen.badge}</span>
+                        <span className="block font-bold text-slate-900 text-sm truncate">{canteen.name}</span>
+                        <span className="block text-[11px] text-slate-400 truncate">{canteen.subtitle}</span>
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteCanteen(canteen.id)}
+                      aria-label={`取消收藏${canteen.name}`}
+                      className="shrink-0 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:border-rose-300 hover:text-rose-600 transition"
+                    >
+                      取消收藏
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Favorite Stalls */}
           <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
             <h3 className="text-base font-bold text-slate-900 mb-4">

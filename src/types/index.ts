@@ -23,6 +23,7 @@ export interface User {
     stallIds: string[];
     dishIds: string[];
     reviewIds?: string[];
+    canteenIds?: string[];
   };
 }
 

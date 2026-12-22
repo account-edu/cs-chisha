@@ -5,7 +5,8 @@ import type { Stall } from '../../types';
 import { StallCard } from './StallCard';
 import { CampusMapBrowser } from './CampusMapBrowser';
 import { FormalCatalogPanel } from './FormalCatalogPanel';
-import { CanteenDetailView, CanteenDirectoryItem } from './CanteenDetailView';
+import { CanteenDetailView } from './CanteenDetailView';
+import { canteenDirectory as canteens4317, canteenDirectoryIds } from '../../data/canteenDirectory';
 import { Search, SlidersHorizontal, Sparkles, ArrowRight, Map, Rows3, Plus, Heart, MapPin, Dice5, FileCheck2 } from 'lucide-react';
 
 interface ExploreViewProps {
@@ -22,71 +23,8 @@ interface ExploreViewProps {
   onSubViewChange: (view: 'canteens' | 'map' | 'stalls') => void;
 }
 
-const canteens4317: CanteenDirectoryItem[] = [
-  {
-    id: 'canteen-ziteng',
-    areaId: 'area-ziteng',
-    name: '紫藤苑',
-    number: '01',
-    subtitle: '邻近一教、文科大楼与图书馆',
-    accent: 'visual-purple',
-    badge: '官方目录',
-    floorsText: '2 层目录',
-    tags: ['一教旁', '大众快餐', '面食点心'],
-    description: '奉贤主要食堂之一，一楼大众快餐，二楼特色风味。',
-  },
-  {
-    id: 'canteen-jingui',
-    areaId: 'area-jingui',
-    name: '金桂苑',
-    number: '02',
-    subtitle: '邻近图文信息中心与二教',
-    accent: 'visual-coral',
-    badge: '官方目录',
-    floorsText: '2 层目录（含云餐厅）',
-    tags: ['图文旁', '风味小吃', '云餐厅'],
-    description: '二楼包含云餐厅，提供自选简餐与特色地方小吃。',
-  },
-  {
-    id: 'canteen-yulan',
-    areaId: 'area-yulan',
-    name: '玉兰苑',
-    number: '03',
-    subtitle: '靠近南区宿舍与生活服务圈',
-    accent: 'visual-green',
-    badge: '官方目录',
-    floorsText: '2 层目录',
-    tags: ['生活区', '聚会空间', '地方风味'],
-    description: '就餐空间舒适，适合日常正餐与同学小聚。',
-  },
-  {
-    id: 'canteen-haitang',
-    areaId: 'area-hetang',
-    name: '海棠苑',
-    number: '04',
-    subtitle: '西南区域集中就餐点',
-    accent: 'visual-gold',
-    badge: '官方目录',
-    floorsText: '资料待采集',
-    tags: ['西南片区', '待核验'],
-    description: '后勤官方介绍位于学校西南侧，具体窗口资料逐步核验中。',
-  },
-  {
-    id: 'shop-shida-xiaochu',
-    areaId: 'area-shida-xiaochu',
-    name: '师大小厨',
-    number: '05',
-    subtitle: '大学生活动中心旁的一餐选择',
-    accent: 'visual-green',
-    badge: '校内店铺',
-    floorsText: '1 层店铺',
-    tags: ['大活旁', '校内店铺'],
-    description: '位于大学生活动中心旁，提供快捷餐饮与特色套餐。',
-  },
-];
+export { canteenDirectoryIds };
 
-// 供路由校验使用：未知食堂 ID 显示提示而非静默回落目录
-export const canteenDirectoryIds: string[] = canteens4317.map((item) => item.id);
 
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
@@ -102,24 +40,22 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   currentSubView,
   onSubViewChange,
 }) => {
-  const { filteredStalls, selectedCampus, setIsContributeModalOpen } = useApp();
+  const { filteredStalls, selectedCampus, setIsContributeModalOpen, currentUser, toggleFavoriteCanteen, openAuthModal } = useApp();
   const { navigate } = useRouter();
   const openStall = (stall: Stall) => navigate({ name: 'stall', stallId: stall.id });
   const view = currentSubView;
   const setView = onSubViewChange;
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'popular'>('popular');
   const [selectedTag, setSelectedTag] = useState('全部');
-  const [favorites, setFavorites] = useState<Set<string>>(new Set(['canteen-ziteng']));
   const [showFormalCatalog, setShowFormalCatalog] = useState<boolean>(true);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    if (!currentUser) {
+      openAuthModal('login');
+      return;
+    }
+    toggleFavoriteCanteen(id);
   };
 
   const tags = useMemo(
@@ -318,7 +254,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             {selectedCampus?.id === 'shnu-fengxian' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 {canteens4317.map((c) => {
-                  const isFav = favorites.has(c.id);
+                  const isFav = !!currentUser?.favorites?.canteenIds?.includes(c.id);
                   return (
                     <article
                       key={c.id}

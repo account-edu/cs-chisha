@@ -79,6 +79,7 @@ interface AppContextType {
   updateTasteProfile: (profile: TasteProfile) => Promise<boolean>;
   toggleFavoriteStall: (stallId: string) => void;
   toggleFavoriteDish: (dishId: string) => void;
+  toggleFavoriteCanteen: (canteenId: string) => void;
 
   // Dining History
   diningHistory: DiningRecord[];
@@ -396,16 +397,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(prev => prev ? { ...prev, tasteProfile: result.tasteProfile || profile } : prev);
     return true;
   };
-  const favorite = async (kind: 'stall' | 'dish', id: string) => {
+  const favorite = async (kind: 'stall' | 'dish' | 'canteen', id: string) => {
     if (!currentUser) { openAuthModal('login'); return; }
     const actor = activeUserId.current;
-    const key = kind === 'stall' ? 'stallIds' : 'dishIds';
-    const enabled = !currentUser.favorites[key].includes(id);
+    const key = kind === 'stall' ? 'stallIds' : kind === 'dish' ? 'dishIds' : 'canteenIds';
+    const enabled = !(currentUser.favorites[key] ?? []).includes(id);
     const result = await remote(() => saveFavorite(kind, id, enabled), enabled ? '已保存收藏' : '已取消收藏');
     if (result && actor === activeUserId.current) setCurrentUser(prev => prev ? { ...prev, favorites: result } : prev);
   };
   const toggleFavoriteStall = (id: string) => { void favorite('stall', id); };
   const toggleFavoriteDish = (id: string) => { void favorite('dish', id); };
+  const toggleFavoriteCanteen = (id: string) => { void favorite('canteen', id); };
   const addDiningRecord = async (input: Omit<DiningRecord, 'id'>) => {
     if (!ensureUser()) return false;
     const actor = activeUserId.current;
@@ -503,6 +505,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateTasteProfile,
         toggleFavoriteStall,
         toggleFavoriteDish,
+        toggleFavoriteCanteen,
         diningHistory,
         addDiningRecord,
         inviteCodes,
