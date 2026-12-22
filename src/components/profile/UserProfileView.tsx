@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { TasteProfile, UserRole } from '../../types';
+import { inferMealType, MEAL_TYPE_LABELS, type MealType } from '../../services/mealTime';
 import { canteenDirectory } from '../../data/canteenDirectory';
 import {
   User,
@@ -60,6 +61,7 @@ export const UserProfileView: React.FC = () => {
   const [newDiningPrice, setNewDiningPrice] = useState('15');
   const [newDiningRating, setNewDiningRating] = useState(5);
   const [newDiningComment, setNewDiningComment] = useState('');
+  const [newDiningMealType, setNewDiningMealType] = useState<MealType>(() => inferMealType());
 
   useEffect(() => {
     setProfile(currentUser?.tasteProfile || {
@@ -140,7 +142,7 @@ export const UserProfileView: React.FC = () => {
 
     const saved = await addDiningRecord({
       date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }),
-      mealType: 'lunch',
+      mealType: newDiningMealType,
       stallName: newDiningStall,
       dishName: newDiningDish.trim(),
       price: Number(newDiningPrice),
@@ -420,7 +422,7 @@ export const UserProfileView: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => setShowAddDiningModal(true)}
+              onClick={() => { setNewDiningMealType(inferMealType()); setShowAddDiningModal(true); }}
               className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -598,6 +600,21 @@ export const UserProfileView: React.FC = () => {
                   onChange={(e) => setNewDiningStall(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-200 rounded-xl focus:border-orange-500 focus:outline-hidden"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="dining-meal-type">餐次</label>
+                <select
+                  id="dining-meal-type"
+                  aria-label="餐次"
+                  value={newDiningMealType}
+                  onChange={(e) => setNewDiningMealType(e.target.value as MealType)}
+                  className="w-full text-xs p-2.5 border border-slate-200 rounded-xl focus:border-orange-500 focus:outline-hidden"
+                >
+                  {(Object.keys(MEAL_TYPE_LABELS) as MealType[]).map((meal) => (
+                    <option key={meal} value={meal}>{MEAL_TYPE_LABELS[meal]}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

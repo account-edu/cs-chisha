@@ -1,6 +1,7 @@
 import React from 'react';
 import { Dish } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { inferMealType } from '../../services/mealTime';
 import { Heart, Sparkles, Flame, CheckCircle, Info, Plus } from 'lucide-react';
 
 interface DishCardProps {
@@ -105,13 +106,14 @@ export const DishCard: React.FC<DishCardProps> = ({ dish, onSelect, onRecordDini
 
         <button
           onClick={() => {
+            const now = new Date();
             addDiningRecord({
-              date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }),
-              mealType: 'lunch',
+              date: now.toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }),
+              mealType: inferMealType(now),
               stallName: dish.stallName,
               dishName: dish.name,
               price: dish.price,
-              comment: '在档口打卡记录',
+              comment: '',
             });
           }}
           className="flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1.5 rounded-lg transition"
