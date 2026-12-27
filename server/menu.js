@@ -261,13 +261,14 @@ function decide(store, id, input, reviewer, now) {
 export function createMenuAdmin({ now, bodyJson }) {
   const previews = new Map();
   return async function adminMenu({ store, method, path, query, session, user, request, save }) {
-    const match = path.match(/^\/api\/admin\/menu-imports\/([^/]+)(\/commit)?$/);
+    const match = path.match(/^\/api\/admin\/menu-imports\/([^/]+)(?:\/(commit|approve))?$/);
     const decision = path.match(/^\/api\/admin\/menu-reviews\/dish\/([^/]+)\/decisions$/);
     const previewRequest = method === 'POST' && path === '/api/admin/menu-imports/preview';
-    const commitRequest = method === 'POST' && match?.[2];
+    const commitRequest = method === 'POST' && match?.[2] === 'commit';
+    const approveBatch = method === 'POST' && match?.[2] === 'approve';
     const batchRequest = method === 'GET' && match && !match[2];
     const listRequest = method === 'GET' && path === '/api/admin/menu-reviews';
-    if (!(previewRequest || commitRequest || batchRequest || listRequest || (method === 'POST' && decision))) return undefined;
+    if (!(previewRequest || commitRequest || approveBatch || batchRequest || listRequest || (method === 'POST' && decision))) return undefined;
     if (session?.role !== 'admin') {
       throw menuError(user ? 403 : 401, user ? 'forbidden' : 'unauthenticated', '请先以管理员身份登录。');
     }
@@ -329,10 +330,31 @@ export function createMenuAdmin({ now, bodyJson }) {
       previews.delete(id);
       return { status: 201, body: { batchId: batch.id, state: 'pending', counts: batch.counts } };
     }
-    if (batchRequest) {
+    if (batchRequest || approveBatch) {
       const batch = store.menu.batches.find(item => item.id === match[1]);
       if (!batch) throw menuError(404, 'not_found', '导入批次不存在。');
-      return { status: 200, body: batchState(store.menu, batch) };
+      if (batchRequest) return { status: 200, body: { ...batchState(store.menu, batch), baseRevision: importRevision(store) } };
+
+      const input = await bodyJson(request);
+      const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
+      if (!Number.isSafeInteger(input.expectedPending) || input.expectedPending < 1 ||
+          input.expectedPending > 1000 || !reason || reason.length > 500) {
+        throw menuError(422, 'invalid_review', '批量发布需提供预计待核验数量和审核理由。');
+      }
+      if (input.baseRevision !== importRevision(store)) {
+        throw menuError(409, 'revision_conflict', '菜单数据已变化，请重新核对。');
+      }
+      const next = structuredClone(store);
+      const pending = next.menu.reviews.filter(item => item.batchId === batch.id && item.status === 'pending');
+      if (pending.length !== input.expectedPending) {
+        throw menuError(409, 'review_state_conflict', '待核验数量已变化，请重新检查批次。');
+      }
+      for (const item of pending) {
+        item.fields.supplyStatus = 'available';
+        decide(next, item.id, { decision: 'approve', reason, revision: item.revision }, owner, time);
+      }
+      await save(next);
+      return { status: 200, body: { ...batchState(next.menu, batch), catalogRevision: catalogRevision(next) } };
     }
     if (listRequest) {
       const status = query.get('status') ?? 'pending';

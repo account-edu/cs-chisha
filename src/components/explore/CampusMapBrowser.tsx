@@ -24,6 +24,18 @@ export const CampusMapBrowser: React.FC<CampusMapBrowserProps> = ({ campusId, ca
   const [selectedWindow, setSelectedWindow] = useState<Stall | null>(null);
 
   useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const section = mapSection.current;
+      if (!section) return;
+      const navbar = document.getElementById('site-navbar');
+      if (navbar) section.style.scrollMarginTop = `${navbar.getBoundingClientRect().height + 12}px`;
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     if (!campusId) {
       setMapData(null);

@@ -125,7 +125,7 @@ const AppContent: React.FC = () => {
 
   const handleSubViewChange = (view: 'canteens' | 'map' | 'stalls') => {
     if (view === 'canteens') navigate({ name: 'canteens' });
-    else if (view === 'map') navigate({ name: 'map' });
+    else if (view === 'map') openMapView();
     else navigate({ name: 'stalls', q: searchQuery.trim() || undefined });
   };
 

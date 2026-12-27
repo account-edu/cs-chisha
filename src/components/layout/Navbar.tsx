@@ -85,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-[#fbfaf6]/95 backdrop-blur border-b border-[#e7e8df]">
+    <header id="site-navbar" className="sticky top-0 z-40 bg-[#fbfaf6]/95 backdrop-blur border-b border-[#e7e8df]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="h-[74px] flex items-center justify-between gap-3 sm:gap-4">
           {/* Brand & Breadcrumb (4317 Style) */}

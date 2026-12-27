@@ -16,6 +16,7 @@ import {
   Maximize2
 } from 'lucide-react';
 import { DishCard } from './DishCard';
+import { StallCatalog } from './StallCatalog';
 import { ReviewSection } from '../review/ReviewSection';
 import { WriteReviewModal } from '../review/WriteReviewModal';
 
@@ -164,10 +165,7 @@ export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack, backLab
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <span>🍜 菜品名录与食材</span>
-            <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-              {stall.dishes.length}
-            </span>
+            <span>🍜 菜品名录</span>
           </button>
 
           <button
@@ -219,7 +217,7 @@ export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack, backLab
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
-              <span>档口菜品一览 (含价格、口味、食材配料)</span>
+              <span>档口菜品一览</span>
             </h3>
             <button
               onClick={() => setIsContributeModalOpen(true)}
@@ -230,6 +228,7 @@ export const StallDetail: React.FC<StallDetailProps> = ({ stall, onBack, backLab
             </button>
           </div>
 
+          {stall.campusId === 'shnu-fengxian' && <StallCatalog key={stall.id} stall={stall} />}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {stall.dishes.map((dish) => (
               <DishCard key={dish.id} dish={dish} />
