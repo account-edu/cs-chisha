@@ -147,6 +147,36 @@ test('报价与证据同源，且选餐不产生业务写入', async t => {
   assert.equal(JSON.stringify(a.store()), before, '选餐接口只读');
 });
 
+test('目录按菜品类型分页，页数按筛选结果计算，且兼容游标查询', async t => {
+  const a = await start(t);
+  await a.publish([
+    dish('麻辣鸡丁饭', 13),
+    dish('番茄炒蛋盖饭', 12),
+    dish('鲜肉小馄饨（大份）', 11),
+    dish('牛肉汤面', 12),
+    dish('柠檬茶', 8),
+  ]);
+  const first = await a.catalog('&dishType=rice&limit=1&page=1');
+  const second = await a.catalog('&dishType=rice&limit=1&page=2');
+  assert.deepEqual([first.page, first.totalPages, first.totalItems], [1, 2, 2]);
+  assert.deepEqual([second.page, second.totalPages, second.totalItems], [2, 2, 2]);
+  assert.equal(first.items[0].tags.dishType, 'rice');
+  assert.notEqual(first.items[0].dishId, second.items[0].dishId);
+  assert.deepEqual((await a.catalog('&dishType=rice&limit=1&cursor=' + first.nextCursor)).items, second.items);
+  assert.deepEqual((await a.catalog('&dishType=rice&limit=1&page=99')).items, second.items);
+  const filtered = await a.catalog('&dishType=rice&heat=spicy&limit=1&page=2');
+  assert.deepEqual([filtered.page, filtered.totalPages, filtered.totalItems], [1, 1, 1]);
+  assert.equal(filtered.items[0].name, '麻辣鸡丁饭');
+  assert.equal((await a.catalog('&dishType=dumplings')).items[0].name, '鲜肉小馄饨（大份）');
+  assert.equal((await a.catalog('&dishType=noodles')).items[0].name, '牛肉汤面');
+  assert.equal((await a.catalog('&dishType=drinks')).items[0].name, '柠檬茶');
+  const empty = await a.catalog('&dishType=soup&page=2');
+  assert.deepEqual([empty.page, empty.totalPages, empty.totalItems, empty.reasonCode], [1, 0, 0, 'no_match']);
+  for (const bad of ['&dishType=unknown', '&page=0', '&page=1.5', '&page=1&cursor=' + first.nextCursor]) {
+    assert.equal((await a.catalog(bad, 400)).code, 'invalid_condition');
+  }
+});
+
 test('忌口、供应与餐次的空原因优先级', async t => {
   const a = await start(t);
   const empty = await a.select();

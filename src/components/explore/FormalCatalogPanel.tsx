@@ -15,6 +15,7 @@ import {
   formatCatalogPrice,
   getFormalCatalog,
   MEAL_TYPE_LABELS,
+  MenuDishType,
   MenuHeat,
   Mvp2ApiError,
   Mvp2MealType,
@@ -27,6 +28,7 @@ import {
 } from '../../services/campusData';
 import { Link } from '../../context/RouterContext';
 import { canteenDirectory } from '../../data/canteenDirectory';
+import dishTypes from '../../data/menu-dish-types.json';
 import { resolveCandidateStallId } from '../../services/stallLinks';
 
 interface SelectionSubmission {
@@ -85,6 +87,11 @@ const CANTEEN_OPTIONS = [
   { id: '', name: '全部奉贤食堂' },
   ...canteenDirectory.filter(canteen => canteen.id.startsWith('canteen-')),
 ];
+const DISH_TYPE_OPTIONS: Array<{ value: MenuDishType | ''; label: string }> = [
+  { value: '', label: '全部类型' },
+  ...Object.entries(dishTypes).map(([value, label]) => ({ value: value as MenuDishType, label })),
+];
+const CATALOG_PAGE_SIZE = 20;
 
 const REASON_CODE_LABELS: Record<string, { title: string; desc: string }> = {
   catalog_empty: {
@@ -118,23 +125,23 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   const [canteenId, setCanteenId] = useState<string>('');
   const [stallId, setStallId] = useState<string>('');
   const [heat, setHeat] = useState<MenuHeat | ''>('');
+  const [dishType, setDishType] = useState<MenuDishType | ''>('');
   const canteenAreaId = canteenDirectory.find(canteen => canteen.id === canteenId)?.areaId;
   const selectableStalls = stalls.filter(stall => !canteenAreaId || stall.areaId === canteenAreaId);
   const [keyword, setKeyword] = useState<string>('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [cursorHistory, setCursorHistory] = useState<Array<string | null>>([]);
-  const [limit] = useState<number>(20);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 0, totalItems: 0 });
+  const [pageInput, setPageInput] = useState('1');
+  const [pageError, setPageError] = useState('');
+  const lastRequestedPage = useRef(1);
 
   // Catalog response state
   const [catalogStatus, setCatalogStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [catalogItems, setCatalogItems] = useState<FormalCatalogItem[]>([]);
   const [catalogReasonCode, setCatalogReasonCode] = useState<'catalog_empty' | 'no_match' | null>(null);
   const [catalogRevision, setCatalogRevision] = useState<string | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [catalogRequestId, setCatalogRequestId] = useState<string | null>(null);
   const [catalogErrorMessage, setCatalogErrorMessage] = useState<string>('');
-  const [cursorNotice, setCursorNotice] = useState<string>('');
 
   // Condition input form state (M01 -> M02)
   const [mealType, setMealType] = useState<Mvp2MealType>('any');
@@ -195,11 +202,12 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   };
 
   const loadCatalog = useCallback(
-    async (targetCursor: string | null, isRetryAfter409 = false) => {
+    async (targetPage: number) => {
       const request = ++catalogRequest.current;
+      lastRequestedPage.current = targetPage;
       setCatalogStatus('loading');
       setCatalogErrorMessage('');
-      if (!isRetryAfter409) setCursorNotice('');
+      setPageError('');
       setFieldErrors((prev) => {
         const next = { ...prev };
         delete next.q;
@@ -212,19 +220,20 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
           campusId,
           canteenId: canteenId || null,
           stallId: stallId || null,
-          q: keyword,
+          q: appliedKeyword,
           heat: heat || null,
-          cursor: targetCursor,
-          limit,
+          dishType: dishType || null,
+          page: targetPage,
+          limit: CATALOG_PAGE_SIZE,
         });
         if (request !== catalogRequest.current) return;
-        setAppliedKeyword(keyword.trim());
         setCatalogItems(res.items);
         setCatalogReasonCode(res.reasonCode);
         setCatalogRevision(res.catalogRevision ?? null);
-        setNextCursor(res.nextCursor ?? null);
         setCatalogRequestId(res.requestId ?? null);
-        setCursor(targetCursor);
+        const currentPage = res.page ?? 1;
+        setPagination({ page: currentPage, totalPages: res.totalPages ?? 0, totalItems: res.totalItems ?? res.items.length });
+        setPageInput(String(currentPage));
         setCatalogStatus('loaded');
       } catch (err) {
         if (request !== catalogRequest.current) return;
@@ -239,14 +248,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
             setCatalogStatus('idle');
             return;
           }
-          if (err.status === 409 && targetCursor !== null && !isRetryAfter409) {
-            // Cursor expired after catalogRevision changed: preserve filters, reset to page 1
-            setCursor(null);
-            setCursorHistory([]);
-            setCursorNotice('目录版本已更新（409），已保留当前筛选条件并重新加载第一页。');
-            await loadCatalog(null, true);
-            return;
-          }
           setCatalogErrorMessage(err.message || '目录暂不可用，请稍后重试。');
         } else {
           setCatalogErrorMessage('目录暂不可用，请检查连接后手动重试。');
@@ -254,29 +255,30 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         setCatalogStatus('error');
       }
     },
-    [campusId, canteenId, stallId, keyword, heat, limit]
+    [campusId, canteenId, stallId, appliedKeyword, heat, dishType]
   );
 
   useEffect(() => {
-    loadCatalog(null);
+    loadCatalog(1);
     return () => { catalogRequest.current++; };
-  }, [campusId, canteenId, stallId, heat, limit]);
+  }, [loadCatalog]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setCursorHistory([]);
-    loadCatalog(null);
+    const nextKeyword = keyword.trim();
+    if (nextKeyword === appliedKeyword) loadCatalog(1);
+    else setAppliedKeyword(nextKeyword);
   };
 
-  const handleNextPage = () => {
-    if (!nextCursor || keyword.trim() !== appliedKeyword) return;
-    setCursorHistory((prev) => [...prev, cursor]);
-    loadCatalog(nextCursor);
-  };
-
-  const handleResetToFirstPage = () => {
-    setCursorHistory([]);
-    loadCatalog(null);
+  const handlePageJump = (e: React.FormEvent) => {
+    e.preventDefault();
+    const input = pageInput.trim();
+    const target = Number(input);
+    if (!/^\d+$/.test(input) || target < 1 || target > pagination.totalPages) {
+      setPageError(`请输入 1 到 ${pagination.totalPages} 之间的页码。`);
+      return;
+    }
+    loadCatalog(target);
   };
 
   const toggleTaste = (code: string) => {
@@ -404,7 +406,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         </div>
         <button
           type="button"
-          onClick={() => loadCatalog(cursor)}
+          onClick={() => loadCatalog(lastRequestedPage.current)}
           className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#d5dec9] text-xs font-semibold text-[#234d40] hover:bg-[#eff3ea] transition"
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -419,23 +421,33 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         </div>
       )}
 
-      {cursorNotice && (
-        <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 flex items-center justify-between gap-2">
-          <span>{cursorNotice}</span>
-          <button type="button" onClick={() => setCursorNotice('')} className="text-amber-700 underline">
-            知道了
-          </button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 7 Cols: Formal Catalog Browser */}
         <div className="lg:col-span-7 space-y-4">
           <form onSubmit={handleSearchSubmit} className="rounded-xl bg-[#f7f8f2] border border-[#e3e8da] p-4 space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#253a32]">
               <Filter className="w-3.5 h-3.5 text-[#47745a]" />
-              <span>1. 按食堂、窗口、辣度与菜名筛选</span>
+              <span>1. 筛选菜品目录</span>
             </div>
+
+            <fieldset>
+              <legend className="mb-2 text-xs font-semibold text-[#5b6b53]">菜品类型</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {DISH_TYPE_OPTIONS.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={dishType === value}
+                    onClick={() => setDishType(value)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${dishType === value
+                      ? 'border-[#234d40] bg-[#234d40] text-white'
+                      : 'border-[#d6dfd0] bg-white text-[#234d40] hover:bg-[#eff3ea]'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-[#5b6b53]">
@@ -446,7 +458,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                   onChange={(e) => {
                     setCanteenId(e.target.value);
                     setStallId('');
-                    setCursorHistory([]);
                   }}
                   className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
                 >
@@ -465,7 +476,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                   value={stallId}
                   onChange={(e) => {
                     setStallId(e.target.value);
-                    setCursorHistory([]);
                   }}
                   className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
                 >
@@ -485,7 +495,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                   value={heat}
                   onChange={(e) => {
                     setHeat(e.target.value as MenuHeat | '');
-                    setCursorHistory([]);
                   }}
                   className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
                 >
@@ -553,7 +562,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => loadCatalog(cursor)}
+                onClick={() => loadCatalog(lastRequestedPage.current)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -570,18 +579,19 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
               </p>
               <p className="text-xs text-[#7c8c70]">
                 {catalogReasonCode === 'no_match'
-                  ? '正式目录中有已核验记录，但当前食堂、窗口或关键词下没有匹配项。'
+                  ? '试试其他菜品类型、档口或关键词。'
                   : '奉贤校区正式目录当前为空（演示数据与待审核记录不会混入正式目录）。'}
               </p>
-              {(canteenId || stallId || keyword.trim()) && (
+              {(canteenId || stallId || appliedKeyword || heat || dishType) && (
                 <button
                   type="button"
                   onClick={() => {
                     setCanteenId('');
                     setStallId('');
                     setKeyword('');
-                    setCursorHistory([]);
-                    loadCatalog(null);
+                    setAppliedKeyword('');
+                    setHeat('');
+                    setDishType('');
                   }}
                   className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#eff3ea] text-[#234d40] text-xs font-semibold hover:bg-[#e2ead8]"
                 >
@@ -614,32 +624,50 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
               </div>
 
               {/* Pagination Bar */}
-              <div className="flex items-center justify-between text-xs text-[#6d7c63] pt-1">
-                <span>
-                  当前页共 {catalogItems.length} 条已核验规格
-                  {cursor ? ` · 游标分页中` : ' · 第 1 页'}
-                </span>
-                <div className="flex items-center gap-2">
-                  {cursorHistory.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleResetToFirstPage}
-                      className="px-3 py-1.5 rounded-lg border border-[#d6dfd0] bg-white hover:bg-[#f2f5ed] font-semibold"
-                    >
-                      返回首页
-                    </button>
-                  )}
-                  {nextCursor && keyword.trim() === appliedKeyword && (
-                    <button
-                      type="button"
-                      onClick={handleNextPage}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#234d40] text-white font-semibold hover:bg-[#193b30]"
-                    >
-                      下一页 <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
+              <nav aria-label="菜品目录分页" className="space-y-2 pt-1 text-xs text-[#54664e]">
+                <p aria-live="polite">第 {pagination.page} 页，共 {pagination.totalPages} 页 · 共 {pagination.totalItems} 条菜品</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pagination.page <= 1}
+                    onClick={() => loadCatalog(pagination.page - 1)}
+                    className="rounded-lg border border-[#d6dfd0] bg-white px-3 py-2 font-semibold hover:bg-[#f2f5ed] disabled:opacity-50"
+                  >
+                    上一页
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pagination.page >= pagination.totalPages}
+                    onClick={() => loadCatalog(pagination.page + 1)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#234d40] px-3 py-2 font-semibold text-white hover:bg-[#193b30] disabled:opacity-50"
+                  >
+                    下一页 <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  {pagination.totalPages > 1 && (
+                    <form onSubmit={handlePageJump} className="flex items-center gap-1.5">
+                      <label className="flex items-center gap-1.5">
+                        跳到
+                        <input
+                          aria-label="跳转页码"
+                          aria-invalid={Boolean(pageError)}
+                          inputMode="numeric"
+                          value={pageInput}
+                          onChange={(e) => {
+                            setPageInput(e.target.value);
+                            setPageError('');
+                          }}
+                          className="w-14 rounded-lg border border-[#d6dfd0] bg-white px-2 py-2 text-center"
+                        />
+                        页
+                      </label>
+                      <button type="submit" className="rounded-lg border border-[#d6dfd0] bg-white px-3 py-2 font-semibold hover:bg-[#f2f5ed]">
+                        跳转
+                      </button>
+                    </form>
                   )}
                 </div>
-              </div>
+                {pageError && <p role="alert" className="text-rose-700">{pageError}</p>}
+              </nav>
             </div>
           )}
         </div>
