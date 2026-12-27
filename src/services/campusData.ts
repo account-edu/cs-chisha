@@ -1,4 +1,5 @@
 import type { Stall } from '../types';
+import type dishTypes from '../data/menu-dish-types.json';
 
 const apiBaseUrl = ((import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
@@ -16,10 +17,12 @@ export async function getCampusStalls(campusId: string): Promise<Stall[]> {
 
 export type Mvp2MealType = 'any' | 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type MenuHeat = 'spicy' | 'mild' | 'unknown';
+export type MenuDishType = keyof typeof dishTypes;
 export interface MenuTextTags {
   version: string;
   basis: 'menu_text';
   heat: MenuHeat;
+  dishType?: MenuDishType;
   tasteCodes: string[];
   mentionedIngredients: string[];
   ingredientList: 'unknown';
@@ -67,6 +70,8 @@ export interface FormalCatalogQuery {
   stallId?: string | null;
   q?: string | null;
   heat?: MenuHeat | null;
+  dishType?: MenuDishType | null;
+  page?: number;
   cursor?: string | null;
   limit?: number;
 }
@@ -77,6 +82,9 @@ export interface FormalCatalogResponse {
   catalogRevision?: string;
   items: FormalCatalogItem[];
   nextCursor: string | null;
+  page?: number;
+  totalPages?: number;
+  totalItems?: number;
   reasonCode: Mvp2CatalogReasonCode;
 }
 
@@ -503,6 +511,8 @@ export async function getFormalCatalog(
   if (stallId) searchParams.set('stallId', stallId);
   if (q) searchParams.set('q', q);
   if (query.heat) searchParams.set('heat', query.heat);
+  if (query.dishType) searchParams.set('dishType', query.dishType);
+  if (query.page !== undefined) searchParams.set('page', String(query.page));
   if (cursor) searchParams.set('cursor', cursor);
   searchParams.set('limit', String(limit));
 

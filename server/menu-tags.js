@@ -1,4 +1,19 @@
+import dishTypes from '../src/data/menu-dish-types.json' with { type: 'json' };
+
 export const menuHeatValues = new Set(['spicy', 'mild', 'unknown']);
+export const menuDishTypeValues = new Set(Object.keys(dishTypes));
+
+// Match more specific forms first, so 馄饨汤 and 牛肉汤面 keep their main category.
+const dishTypePatterns = [
+  ['rice', /套餐|盖浇|烧腊饭|盖饭|拌饭|炒饭|米饭|白饭|煲仔饭|[肉鸡鸭鹅鱼虾蛋肠排腿肘脚牛羊猪菜杂肉骨汁豆花咖喱麦椒]饭|饭[（(／/\s]*$/],
+  ['dumplings', /馄饨|云吞|抄手|水饺|蒸饺|煎饺|锅贴|饺子|云饺|汤饺/],
+  ['noodles', /米线|米粉|河粉|螺蛳粉|酸辣粉|土豆粉|红薯粉|粉丝|肠粉|粉面|面条|[炒拉拌汤泡]面|面[（(／/\s]*$/],
+  ['hotpot', /麻辣烫|麻辣拌|麻辣香锅|冒菜|火锅|干锅|砂锅煲|砂锅/],
+  ['drinks', /奶茶|咖啡|豆浆|豆奶|牛奶|酸奶|可乐|雪碧|矿泉水|果汁|柠檬茶|冰红茶|椰汁|糖水|冰粉|布丁|奶昔|奶冻|仙草|冰淇淋/],
+  ['soup', /[粥羹]|例汤|汤[（(／/\s]*$/],
+  ['snacks', /包子|小笼|汤包|[菜肉奶豆]包|[饼糕]|馒头|烧卖|生煎|油条|薯条|汉堡|鸡排|鸡米花|炸鸡|蛋挞|面包|[炸烤]串|烤肠|饭团|烤红薯|小吃/],
+  ['cooked', /[炒卤蒸煮炖烧炝焖煎炸拌]|烧腊|叉烧|[猪牛羊]肉|肥牛|[鸡鸭]腿|鸡[排丝丁翅块]|鱼[排丸片]|猪[肘脚]|鸡蛋|花菜|土豆丝|素菜|小菜/],
+];
 
 const ingredientPatterns = {
   peanut: /花生|落花生/,
@@ -20,6 +35,9 @@ const ingredientPatterns = {
 
 export function deriveMenuTags(name, spec) {
   const menuText = [name, spec].filter(Boolean).join(' ').normalize('NFKC');
+  // The dish name takes precedence over size notes in the spec.
+  const typeText = name.normalize('NFKC').replace(/\([^)]*\)\s*$/g, '').trim();
+  const dishType = dishTypePatterns.find(([, pattern]) => pattern.test(typeText))?.[0] || 'other';
   const mild = /不辣|免辣|无辣|去辣|清淡/.test(menuText);
   const positiveText = menuText.replace(/(?:不辣|免辣|无辣|去辣)/g, ' ');
   const spicy = /辣|剁椒|泡椒|红油|小米椒/.test(positiveText);
@@ -37,6 +55,7 @@ export function deriveMenuTags(name, spec) {
     version: 'menu-text-v1',
     basis: 'menu_text',
     heat,
+    dishType,
     tasteCodes,
     mentionedIngredients,
     ingredientList: 'unknown',

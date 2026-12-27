@@ -42,6 +42,8 @@
 
 可选参数 `heat` 按菜名和规格中的辣味文字筛选，值为 `spicy`、`mild`（菜单标注不辣或清淡）或 `unknown`。目录条目和正式推荐快照共用 `tags`，包含规则版本 `menu-text-v1`、依据 `menu_text`、辣度、匹配口味和菜单提及的原料代码。没有提及某种原料时不推定不含该原料，配料表与交叉接触字段均为 `unknown`。餐次缺失时返回 `mealTypes: []`。
 
+`dishType` 使用 [菜品类型代码](../../src/data/menu-dish-types.json) 按 `tags.dishType` 筛选。类型由菜名规则推导，归类不明确时使用 `other`。页码模式可传正整数 `page`，默认 1，响应包含实际页码 `page`、筛选后的条目数 `totalItems` 和页数 `totalPages`。目录缩减时超出的页码回到最后一页，无结果时页码为 1、总页数为 0。`page` 与 `cursor` 不能同时传入，现有游标查询仍可使用。
+
 当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。
 
 **POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。预算为 100 至 20000 整数分。指定 breakfast、lunch、dinner、snack 时仅使用明确标注该餐次的菜品，选择 `any` 时包含餐次未标注的正式菜品。可选 `heat` 与公开目录含义一致。规则按位置、餐次、辣度、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回。先按口味提示命中数降序，再按堂食价和规格 ID 升序返回最多三个候选。硬忌口证据不足时返回 `evidence_insufficient`。学生页提交规则选餐时使用 `allowAI: false`。

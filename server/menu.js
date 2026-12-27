@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { cellProblem, maxWorkbookBytes, menuError, parseMenuWorkbook } from './menu-workbook.js';
-import { deriveMenuTags, menuHeatValues } from './menu-tags.js';
+import { deriveMenuTags, menuDishTypeValues, menuHeatValues } from './menu-tags.js';
 
 export const campusId = 'shnu-fengxian';
 export const compare = (a, b) => a === b ? 0 : a < b ? -1 : 1;
@@ -45,9 +45,9 @@ export function invalidConditions(details) {
   return menuError(400, 'invalid_condition', '请检查筛选条件。', { details });
 }
 
-function page(items, { cursor, limit, revision, filter }) {
+function page(items, { cursor, limit, revision, filter, start = 0 }) {
   const token = hash(filter);
-  let offset = 0;
+  let offset = start;
   if (cursor !== null) {
     let value;
     try {
@@ -413,23 +413,39 @@ export function publicCatalog(store, query) {
   const stallId = query.get('stallId')?.trim() || null;
   const q = query.get('q')?.trim() || '';
   const heat = query.get('heat') || null;
+  const dishType = query.get('dishType') || null;
+  const cursor = query.get('cursor');
+  const rawPage = query.get('page');
+  const requestedPage = rawPage === null ? 1 : Number(rawPage);
   const details = facilityIssues(facilities, canteenId, stallId);
   if (query.get('campusId') !== campusId) details.unshift({ field: 'campusId', reason: '当前仅支持奉贤校区' });
   if (numberOfCodePoints(q) > 100) details.push({ field: 'q', reason: '最多 100 个字符' });
   if (heat && !menuHeatValues.has(heat)) details.push({ field: 'heat', reason: 'invalid_enum' });
+  if (dishType && !menuDishTypeValues.has(dishType)) details.push({ field: 'dishType', reason: 'invalid_enum' });
+  if (rawPage !== null && (!/^[1-9]\d*$/.test(rawPage) || !Number.isSafeInteger(requestedPage) || cursor !== null)) {
+    details.push({ field: 'page', reason: '请填写正整数页码，且不能与游标同时使用' });
+  }
   if (details.length) throw invalidConditions(details);
   const limit = pageLimit(query);
   const patterns = normalized(q);
   const all = formalMenu(store, facilities);
   const found = all.filter(row => (!canteenId || canteenId === row.canteenId) && (!stallId || stallId === row.stallId) &&
-    (!heat || row.tags.heat === heat) &&
+    (!heat || row.tags.heat === heat) && (!dishType || row.tags.dishType === dishType) &&
     [row.name, row.spec || '', row.canteenName, row.stallName].some(value => normalized(value).includes(patterns)))
     .sort((a, b) => compare(a.dishId, b.dishId))
     .map(({ priceId, evidenceId, ...row }) => row);
   const revision = catalogRevision(store);
+  const totalPages = Math.ceil(found.length / limit);
+  const pageNumber = Math.min(requestedPage, totalPages || 1);
+  const filters = [campusId, canteenId, stallId, patterns];
+  if (heat || dishType) filters.push(heat);
+  if (dishType) filters.push(dishType);
   const results = page(found, {
-    cursor: query.get('cursor'), limit, revision,
-    filter: JSON.stringify(heat ? [campusId, canteenId, stallId, patterns, heat] : [campusId, canteenId, stallId, patterns]),
+    cursor, limit, revision, filter: JSON.stringify(filters), start: (pageNumber - 1) * limit,
   });
-  return { campusId, catalogRevision: revision, ...results, reasonCode: all.length ? found.length ? null : 'no_match' : 'catalog_empty' };
+  return {
+    campusId, catalogRevision: revision, ...results,
+    ...(cursor === null && { page: pageNumber, totalPages, totalItems: found.length }),
+    reasonCode: all.length ? found.length ? null : 'no_match' : 'catalog_empty',
+  };
 }
