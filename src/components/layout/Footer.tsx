@@ -81,9 +81,9 @@ export const Footer: React.FC = () => {
               </div>
 
               <div className="p-3 bg-[#f7f1e4] border border-[#eadebf] rounded-xl text-[11px] text-[#9b7f48]">
-                <strong>当前数据边界说明：</strong>
+                <strong>首批现场核验记录</strong>
                 <p className="mt-1">
-                  截至 {researchSnapshot.verifiedDate}，已在{researchSnapshot.verifiedWindow}完成 {researchSnapshot.verifiedDishCount} 道堂食菜品的现场价目牌核验并导入正式目录；其余窗口的价格、营业时间与供应情况尚未逐项核验。欢迎同学们通过“资料共建”补充真实线索。
+                  {researchSnapshot.verifiedDate}，项目在{researchSnapshot.verifiedWindow}完成首批 {researchSnapshot.verifiedDishCount} 道堂食菜品的现场价目牌核验。最新菜品请查看首页的已核验目录。
                 </p>
               </div>
             </div>
