@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { cellProblem, maxWorkbookBytes, menuError, parseMenuWorkbook } from './menu-workbook.js';
+import { deriveMenuTags, menuHeatValues } from './menu-tags.js';
 
 export const campusId = 'shnu-fengxian';
 export const compare = (a, b) => a === b ? 0 : a < b ? -1 : 1;
@@ -400,7 +401,8 @@ export function formalMenu(store, facilities = menuFacilities(store)) {
         sourceType: row.source ? sourceType : null, checkedAt: row.checkedAt, supplyStatus: row.supplyStatus,
         canteenOperatingStatus: closed(place) ? 'closed' : 'unknown',
         stallOperatingStatus: closed(stall) || closed(window) ? 'closed' : 'unknown',
-        mealTypes: row.mealTypes, priceId: row.reviewId, evidenceId: row.reviewId,
+        mealTypes: row.mealTypes, tags: deriveMenuTags(row.name, row.spec),
+        priceId: row.reviewId, evidenceId: row.reviewId,
       };
     });
 }
@@ -410,20 +412,24 @@ export function publicCatalog(store, query) {
   const canteenId = query.get('canteenId')?.trim() || null;
   const stallId = query.get('stallId')?.trim() || null;
   const q = query.get('q')?.trim() || '';
+  const heat = query.get('heat') || null;
   const details = facilityIssues(facilities, canteenId, stallId);
   if (query.get('campusId') !== campusId) details.unshift({ field: 'campusId', reason: '当前仅支持奉贤校区' });
   if (numberOfCodePoints(q) > 100) details.push({ field: 'q', reason: '最多 100 个字符' });
+  if (heat && !menuHeatValues.has(heat)) details.push({ field: 'heat', reason: 'invalid_enum' });
   if (details.length) throw invalidConditions(details);
   const limit = pageLimit(query);
   const patterns = normalized(q);
   const all = formalMenu(store, facilities);
   const found = all.filter(row => (!canteenId || canteenId === row.canteenId) && (!stallId || stallId === row.stallId) &&
+    (!heat || row.tags.heat === heat) &&
     [row.name, row.spec || '', row.canteenName, row.stallName].some(value => normalized(value).includes(patterns)))
     .sort((a, b) => compare(a.dishId, b.dishId))
-    .map(({ mealTypes, priceId, evidenceId, ...row }) => row);
+    .map(({ priceId, evidenceId, ...row }) => row);
   const revision = catalogRevision(store);
   const results = page(found, {
-    cursor: query.get('cursor'), limit, revision, filter: JSON.stringify([campusId, canteenId, stallId, patterns]),
+    cursor: query.get('cursor'), limit, revision,
+    filter: JSON.stringify(heat ? [campusId, canteenId, stallId, patterns, heat] : [campusId, canteenId, stallId, patterns]),
   });
   return { campusId, catalogRevision: revision, ...results, reasonCode: all.length ? found.length ? null : 'no_match' : 'catalog_empty' };
 }

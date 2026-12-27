@@ -40,7 +40,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   currentSubView,
   onSubViewChange,
 }) => {
-  const { filteredStalls, selectedCampus, setIsContributeModalOpen, currentUser, toggleFavoriteCanteen, openAuthModal } = useApp();
+  const { stalls, filteredStalls, selectedCampus, setIsContributeModalOpen, currentUser, toggleFavoriteCanteen, openAuthModal } = useApp();
   const { navigate } = useRouter();
   const openStall = (stall: Stall) => navigate({ name: 'stall', stallId: stall.id });
   const view = currentSubView;
@@ -211,7 +211,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
         <div>
           <FormalCatalogPanel
             campusId={selectedCampus?.id || ''}
-            stalls={filteredStalls.map((s) => ({ id: s.id, name: s.name, areaId: s.areaId, areaName: s.areaName }))}
+            stalls={stalls.filter((stall) => stall.campusId === selectedCampus?.id)}
           />
         </div>
       )}

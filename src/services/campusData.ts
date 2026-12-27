@@ -14,7 +14,17 @@ export async function getCampusStalls(campusId: string): Promise<Stall[]> {
   return response.json() as Promise<Stall[]>;
 }
 
-export type Mvp2MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type Mvp2MealType = 'any' | 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type MenuHeat = 'spicy' | 'mild' | 'unknown';
+export interface MenuTextTags {
+  version: string;
+  basis: 'menu_text';
+  heat: MenuHeat;
+  tasteCodes: string[];
+  mentionedIngredients: string[];
+  ingredientList: 'unknown';
+  crossContact: 'unknown';
+}
 export type Mvp2PriceChannel = 'dine_in' | 'takeaway';
 export type Mvp2SourceType = 'stall_declared' | 'onsite_menu' | 'platform_menu' | 'user_report' | 'lab_report' | 'demo';
 export type Mvp2SupplyStatus = 'available' | 'unknown' | 'sold_out' | 'discontinued' | 'closed';
@@ -47,6 +57,8 @@ export interface FormalCatalogItem {
   sourceType: Mvp2SourceType | null;
   checkedAt: string | null;
   supplyStatus: Mvp2SupplyStatus;
+  mealTypes?: Exclude<Mvp2MealType, 'any'>[];
+  tags?: MenuTextTags;
 }
 
 export interface FormalCatalogQuery {
@@ -54,6 +66,7 @@ export interface FormalCatalogQuery {
   canteenId?: string | null;
   stallId?: string | null;
   q?: string | null;
+  heat?: MenuHeat | null;
   cursor?: string | null;
   limit?: number;
 }
@@ -112,6 +125,7 @@ export interface Mvp2RecommendationRequest {
   canteenId: string | null;
   stallId: string | null;
   mealType: Mvp2MealType;
+  heat?: MenuHeat | null;
   budgetMaxFen: number;
   tasteConstraints: Mvp2TasteConstraint[];
   dietaryConstraints: Mvp2DietaryConstraint[];
@@ -126,6 +140,9 @@ export interface Mvp2CandidateSnapshot {
   spec: string;
   canteenName: string;
   stallName: string;
+  stallId?: string;
+  mealTypes?: Exclude<Mvp2MealType, 'any'>[];
+  tags?: MenuTextTags;
   floor?: string | null;
   windowNumber?: string | null;
   isDemo: boolean;
@@ -171,6 +188,7 @@ export const PRESET_DIETARY_OPTIONS: ReadonlyArray<{ code: string; label: string
 ];
 
 export const MEAL_TYPE_LABELS: Record<Mvp2MealType, string> = {
+  any: '不限餐次（含未标注餐次）',
   breakfast: '早餐',
   lunch: '午餐',
   dinner: '晚餐',
@@ -335,6 +353,7 @@ export function buildM01SelectionRequest(input: {
   canteenId?: string | null;
   stallId?: string | null;
   mealType: string;
+  heat?: MenuHeat | null;
   budgetYuan: string;
   selectedTasteCodes: string[];
   selectedDietaryCodes: string[];
@@ -349,9 +368,9 @@ export function buildM01SelectionRequest(input: {
     details.push({ field: 'campusId', reason: 'campus_mismatch', message: '仅支持奉贤校区（shnu-fengxian）。' });
   }
 
-  const validMeals: Mvp2MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const validMeals = Object.keys(MEAL_TYPE_LABELS);
   if (!validMeals.includes(input.mealType as Mvp2MealType)) {
-    details.push({ field: 'mealType', reason: 'invalid_enum', message: '请选择有效的餐次（早餐、午餐、晚餐或夜宵/加餐）。' });
+    details.push({ field: 'mealType', reason: 'invalid_enum', message: '请选择不限餐次、早餐、午餐、晚餐或夜宵/加餐。' });
   }
 
   const parsedBudget = parseYuanToFen(input.budgetYuan);
@@ -381,6 +400,7 @@ export function buildM01SelectionRequest(input: {
       canteenId: input.canteenId ? input.canteenId.trim() : null,
       stallId: input.stallId ? input.stallId.trim() : null,
       mealType: input.mealType as Mvp2MealType,
+      ...(input.heat ? { heat: input.heat } : {}),
       budgetMaxFen: parsedBudget.fen,
       tasteConstraints,
       dietaryConstraints,
@@ -482,6 +502,7 @@ export async function getFormalCatalog(
   if (canteenId) searchParams.set('canteenId', canteenId);
   if (stallId) searchParams.set('stallId', stallId);
   if (q) searchParams.set('q', q);
+  if (query.heat) searchParams.set('heat', query.heat);
   if (cursor) searchParams.set('cursor', cursor);
   searchParams.set('limit', String(limit));
 
