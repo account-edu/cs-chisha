@@ -40,9 +40,11 @@
 
 **GET /api/catalog?campusId=shnu-fengxian** 支持 canteenId、stallId、q、cursor、limit。q 最多 100 个字符，支持搜索菜名、规格、食堂、窗口。响应包含 requestId、campusId、catalogRevision、items、nextCursor、reasonCode。仅返回有效的已核验修订。未知规格为空字符串，未知价为 null。游标绑定查询条件和目录版本。
 
+可选参数 `heat` 按菜名和规格中的辣味文字筛选，值为 `spicy`、`mild`（菜单标注不辣或清淡）或 `unknown`。目录条目和正式推荐快照共用 `tags`，包含规则版本 `menu-text-v1`、依据 `menu_text`、辣度、匹配口味和菜单提及的原料代码。没有提及某种原料时不推定不含该原料，配料表与交叉接触字段均为 `unknown`。餐次缺失时返回 `mealTypes: []`。
+
 当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。
 
-**POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。请求可带 `allowAI`（默认 `false`）作为兼容字段；MVP2 本轮只验收规则排序，`allowAI=true` 不属于本轮范围，不会发起外部模型调用。预算为 100 至 20000 整数分，餐次为 breakfast、lunch、dinner、snack。有正式目录时按位置、明确餐次、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回，需要客户端按 unknown 展示。当前采集表没有可核验口味、配料或交叉接触字段，因此口味计分相同时按堂食价和规格 ID 排序，有硬忌口而证据不足时返回 evidence_insufficient。
+**POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。预算为 100 至 20000 整数分。指定 breakfast、lunch、dinner、snack 时仅使用明确标注该餐次的菜品，选择 `any` 时包含餐次未标注的正式菜品。可选 `heat` 与公开目录含义一致。规则按位置、餐次、辣度、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回。先按口味提示命中数降序，再按堂食价和规格 ID 升序返回最多三个候选。硬忌口证据不足时返回 `evidence_insufficient`。学生页提交规则选餐时使用 `allowAI: false`。
 
 ~~~json
 {"requestId":"example","catalogRevision":"rev7","aiMode":"rules","fallbackReason":null,"result":{"status":"empty","candidates":[],"reasonCode":"over_budget"}}

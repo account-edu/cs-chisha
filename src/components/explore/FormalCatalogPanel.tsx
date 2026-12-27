@@ -15,6 +15,7 @@ import {
   formatCatalogPrice,
   getFormalCatalog,
   MEAL_TYPE_LABELS,
+  MenuHeat,
   Mvp2ApiError,
   Mvp2MealType,
   Mvp2RecommendationRequest,
@@ -25,6 +26,7 @@ import {
   submitMvp2Recommendations,
 } from '../../services/campusData';
 import { Link } from '../../context/RouterContext';
+import { canteenDirectory } from '../../data/canteenDirectory';
 import { resolveCandidateStallId } from '../../services/stallLinks';
 
 interface SelectionSubmission {
@@ -81,10 +83,7 @@ function StudentDishCard({ name, stallName, canteenName, floor, priceFen, stallI
 
 const CANTEEN_OPTIONS = [
   { id: '', name: '全部奉贤食堂' },
-  { id: 'canteen-ziteng', name: '紫藤苑' },
-  { id: 'canteen-jingui', name: '金桂苑（含云餐厅）' },
-  { id: 'canteen-yulan', name: '玉兰苑' },
-  { id: 'canteen-haitang', name: '海棠苑' },
+  ...canteenDirectory.filter(canteen => canteen.id.startsWith('canteen-')),
 ];
 
 const REASON_CODE_LABELS: Record<string, { title: string; desc: string }> = {
@@ -118,6 +117,9 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   // Catalog filter & pagination state
   const [canteenId, setCanteenId] = useState<string>('');
   const [stallId, setStallId] = useState<string>('');
+  const [heat, setHeat] = useState<MenuHeat | ''>('');
+  const canteenAreaId = canteenDirectory.find(canteen => canteen.id === canteenId)?.areaId;
+  const selectableStalls = stalls.filter(stall => !canteenAreaId || stall.areaId === canteenAreaId);
   const [keyword, setKeyword] = useState<string>('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
   const [cursor, setCursor] = useState<string | null>(null);
@@ -135,7 +137,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   const [cursorNotice, setCursorNotice] = useState<string>('');
 
   // Condition input form state (M01 -> M02)
-  const [mealType, setMealType] = useState<Mvp2MealType>('lunch');
+  const [mealType, setMealType] = useState<Mvp2MealType>('any');
   const [budgetYuan, setBudgetYuan] = useState<string>('15.00');
   const [selectedTasteCodes, setSelectedTasteCodes] = useState<string[]>([]);
   const [selectedDietaryCodes, setSelectedDietaryCodes] = useState<string[]>([]);
@@ -211,6 +213,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
           canteenId: canteenId || null,
           stallId: stallId || null,
           q: keyword,
+          heat: heat || null,
           cursor: targetCursor,
           limit,
         });
@@ -251,13 +254,13 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         setCatalogStatus('error');
       }
     },
-    [campusId, canteenId, stallId, keyword, limit]
+    [campusId, canteenId, stallId, keyword, heat, limit]
   );
 
   useEffect(() => {
     loadCatalog(null);
     return () => { catalogRequest.current++; };
-  }, [campusId, canteenId, stallId, limit]);
+  }, [campusId, canteenId, stallId, heat, limit]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,6 +299,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         canteenId: canteenId || null,
         stallId: stallId || null,
         mealType,
+        heat: heat || null,
         budgetYuan,
         selectedTasteCodes,
         selectedDietaryCodes,
@@ -430,10 +434,10 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
           <form onSubmit={handleSearchSubmit} className="rounded-xl bg-[#f7f8f2] border border-[#e3e8da] p-4 space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#253a32]">
               <Filter className="w-3.5 h-3.5 text-[#47745a]" />
-              <span>1. 按食堂、窗口与关键词浏览正式目录</span>
+              <span>1. 按食堂、窗口、辣度与菜名筛选</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-[#5b6b53]">
                 奉贤食堂
                 <select
@@ -448,7 +452,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                 >
                   {CANTEEN_OPTIONS.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.id === 'canteen-jingui' ? '金桂苑（含云餐厅）' : c.name}
                     </option>
                   ))}
                 </select>
@@ -456,25 +460,40 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
               <label className="block text-xs font-semibold text-[#5b6b53]">
                 窗口筛选
-                <input
-                  type="text"
-                  aria-label="窗口编码或选择"
-                   list="m01-stall-datalist"
+                <select
+                  aria-label="选择档口"
                   value={stallId}
                   onChange={(e) => {
                     setStallId(e.target.value);
                     setCursorHistory([]);
                   }}
-                  placeholder="全部窗口（可填窗口ID）"
                   className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
-                />
-                <datalist id="m01-stall-datalist">
-                  {stalls.map((s) => (
+                >
+                  <option value="">全部档口</option>
+                  {selectableStalls.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </datalist>
+                </select>
+              </label>
+
+              <label className="block text-xs font-semibold text-[#5b6b53]">
+                辣度（按菜单文字）
+                <select
+                  aria-label="按辣度筛选"
+                  value={heat}
+                  onChange={(e) => {
+                    setHeat(e.target.value as MenuHeat | '');
+                    setCursorHistory([]);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-xs text-[#253a32] outline-none focus:border-[#234d40]"
+                >
+                  <option value="">不限辣度</option>
+                  <option value="spicy">菜单有辣味提示</option>
+                  <option value="mild">菜单标注不辣或清淡</option>
+                  <option value="unknown">辣度未知</option>
+                </select>
               </label>
 
               <label className="block text-xs font-semibold text-[#5b6b53]">
@@ -634,10 +653,10 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#253a32]">
                 <Sparkles className="w-4 h-4 text-[#bd4a2f]" />
-                <span>2. 填写选餐条件（M01 → M02 正式契约）</span>
+                <span>2. 按预算与口味选餐</span>
               </div>
-              <span className="text-[10px] text-[#738267]">元精确转分 · 保留未识别忌口</span>
             </div>
+            <p className="text-xs text-[#738267]">沿用左侧的食堂、档口和辣度。口味按菜单文字匹配，硬性忌口需要配料证据。</p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-[#4b5b44]">
@@ -653,7 +672,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                 >
                   {(Object.keys(MEAL_TYPE_LABELS) as Mvp2MealType[]).map((key) => (
                     <option key={key} value={key}>
-                      {MEAL_TYPE_LABELS[key]} ({key})
+                      {MEAL_TYPE_LABELS[key]}
                     </option>
                   ))}
                 </select>

@@ -93,9 +93,44 @@ test('四个合格规格价格并列时按价格与规格 ID 稳定排序（验�
   assert.deepEqual(ids(samePrice), [...ids(samePrice)].sort(), '同价按规格 ID 代码点升序');
   assert.ok(samePrice.every(item => rows.some(row => row.dishId === item.specId)), '快照 ID 来自已发布记录');
 
-  // 口味偏好不改变规则排序：MVP2 单表无口味字段，命中数恒为 0，此处记录该退化行为。
+  // 菜名没有口味提示时，仍按堂食价和 ID 稳定排序。
   const withTaste = await a.select({ tasteConstraints: [{ kind: 'prefer', code: 'spicy', label: '辣' }] });
   assert.deepEqual(ids(withTaste.result.candidates), ids(first.result.candidates));
+});
+
+test('正式目录与选餐共享标签，未标餐次仅在不限时入选', async t => {
+  const a = await start(t);
+  await a.publish([
+    dish('麻辣花生鸡丁', 13, '有供应', '窗口价目牌', null, null, null),
+    dish('清淡鱼香茄子（免香菜）', 9),
+    dish('猪肉饭', 8),
+  ]);
+
+  const [hot] = (await a.catalog('&heat=spicy')).items;
+  assert.equal(hot.name, '麻辣花生鸡丁');
+  assert.deepEqual(hot.mealTypes, []);
+  assert.deepEqual(hot.tags.mentionedIngredients, ['peanut', 'chicken']);
+  assert.equal(hot.tags.ingredientList, 'unknown');
+  assert.equal(hot.tags.crossContact, 'unknown');
+  const [light] = (await a.catalog('&heat=mild')).items;
+  assert.deepEqual(light.tags.mentionedIngredients, [], '鱼香与免香菜不计入配料提示');
+  assert.equal((await a.catalog('&heat=unknown')).items[0].name, '猪肉饭');
+  assert.equal((await a.catalog('&heat=invalid', 400)).code, 'invalid_condition');
+
+  assert.equal((await a.select({ heat: 'spicy' })).result.reasonCode, 'no_match');
+  const [candidate] = (await a.select({ mealType: 'any', heat: 'spicy' })).result.candidates;
+  assert.deepEqual(candidate.tags, hot.tags);
+  assert.equal(candidate.stallId, hot.stallId);
+  const preferred = await a.select({
+    mealType: 'any', tasteConstraints: [{ kind: 'prefer', code: 'spicy', label: '香辣' }],
+  });
+  assert.deepEqual(money(preferred.result.candidates), [1300, 800, 900]);
+  const restricted = await a.select({
+    mealType: 'any', heat: 'mild',
+    dietaryConstraints: [{ kind: 'exclude', code: 'peanut', label: '花生' }],
+  });
+  assert.equal(restricted.result.reasonCode, 'evidence_insufficient');
+  assert.deepEqual(restricted.result.candidates, []);
 });
 
 test('报价与证据同源，且选餐不产生业务写入', async t => {
