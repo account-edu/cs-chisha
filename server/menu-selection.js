@@ -127,7 +127,7 @@ async function rankWithDeadline(adapter, input, candidates, timeoutMs) {
   }
 }
 
-export function createMenuRecommender({ adapter, timeoutMs = 1500 } = {}) {
+export function createMenuRecommender({ adapter, authorize, timeoutMs = 1500 } = {}) {
   return async function recommendMenu(rawInput, getStore, session) {
     const store = getStore();
     const facilities = menuFacilities(store);
@@ -139,6 +139,7 @@ export function createMenuRecommender({ adapter, timeoutMs = 1500 } = {}) {
       return response(choice, revision, 'login_required');
     }
     if (!adapter) return response(choice, revision, 'provider_unconfigured');
+    if (authorize && !authorize(input.aiAccessCode)) return response(choice, revision, 'ai_access_denied');
     const sent = choice.candidates.slice(0, modelLimit);
     let output;
     let fallback;

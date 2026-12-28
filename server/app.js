@@ -36,7 +36,10 @@ async function saveStore(nextStore) {
 function clientAddress(request) {
   return publicRequest ? request.headers['x-chisha-client-ip'] || 'cloud' : request.socket.remoteAddress;
 }
-const recommend = createRecommender({ env, fetchImpl });
+const recommend = createRecommender({
+  env: publicRequest ? { ...env, DEEPSEEK_API_KEY: undefined } : env,
+  fetchImpl,
+});
 let mutationQueue = Promise.resolve();
 const adminMenu = createMenuAdmin({ now, bodyJson });
 const recommendMenu = createMenuRecommender(menuAI);
