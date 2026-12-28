@@ -103,7 +103,7 @@ const REASON_CODE_LABELS: Record<string, { title: string; desc: string }> = {
   },
   no_match: {
     title: '没有符合条件的菜品',
-    desc: '当前筛选范围或条件下没有匹配的已核验规格，请调整条件后重试。',
+    desc: '当前条件下没有匹配的主菜，请调整菜品类型或其他筛选条件。',
   },
   over_budget: {
     title: '预算内没有菜品',
@@ -312,6 +312,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         mealType,
         heat: heat || null,
         dishType: dishType || null,
+        mainDishOnly: true,
         budgetYuan,
         selectedTasteCodes,
         selectedDietaryCodes,
@@ -731,7 +732,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                 <span>2. 按预算与口味选餐</span>
               </div>
             </div>
-            <p className="text-xs text-[#738267]">沿用目录中的食堂、档口、菜品类型和辣度。硬性忌口需要配料证据。</p>
+            <p className="text-xs text-[#738267]">只推荐标记为主菜的菜品。沿用目录中的食堂、档口、菜品类型和辣度。</p>
             {assistant && (
               <p className="text-xs text-[#4b5b44]">
                 {CANTEEN_OPTIONS.find(item => item.id === canteenId)?.name}

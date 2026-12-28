@@ -230,6 +230,33 @@ test('随机菜品只使用正常供应、有堂食价的正式菜品，重新�
   assert.deepEqual(rice.result.candidates.map(item => item.name), ['鸡腿饭']);
 });
 
+test('仅选主菜时在预算和排序之前排除饮料、加料和用途待确认的条目', async t => {
+  const a = await start(t);
+  await a.publish([
+    dish('香辣鸡腿饭', 13),
+    dish('现炒浇头盖饭', 12),
+    dish('酸奶', 4),
+    dish('白米饭（大份）', 2),
+    dish('一品锅贴', 1, '有供应', '窗口价目牌', '只'),
+    dish('牛肉盖饭', 4, '有供应', '用户提供的现场价目牌转录表《金桂2楼食堂菜谱.xlsx》，菜谱汇总图1，第27行'),
+    dish('鸡腿饭（单点浇头）', 5),
+    dish('自选单品', 3),
+  ]);
+  const page = await a.catalog();
+  const roles = Object.fromEntries(page.items.map(item => [item.name, item.tags.mealRole]));
+  assert.equal(roles['现炒浇头盖饭'], 'main');
+  assert.equal(roles['牛肉盖饭'], 'side', '原表另加区优先于菜名');
+  assert.equal(roles['白米饭（大份）'], 'side');
+  assert.equal(roles['一品锅贴'], 'side');
+  assert.equal(roles['鸡腿饭（单点浇头）'], 'side');
+  assert.equal(roles['酸奶'], 'side');
+  assert.equal(roles['自选单品'], 'unknown');
+  assert.deepEqual((await a.select({ mainDishOnly: true })).result.candidates.map(item => item.name),
+    ['现炒浇头盖饭', '香辣鸡腿饭']);
+  assert.equal((await a.select({ mainDishOnly: true, budgetMaxFen: 500 })).result.reasonCode, 'over_budget');
+  assert.equal((await a.select({ mainDishOnly: true, dishType: 'drinks' })).result.reasonCode, 'no_match');
+});
+
 test('损坏目录返回 500 server_error，且不泄露内部路径', async t => {
   const a = await start(t);
   await a.publish([dish('正常菜', 10)]);

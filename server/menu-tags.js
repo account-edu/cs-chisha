@@ -1,4 +1,5 @@
 import dishTypes from '../src/data/menu-dish-types.json' with { type: 'json' };
+import { menuMealRole } from './menu-meal-role.js';
 
 export const menuHeatValues = new Set(['spicy', 'mild', 'unknown']);
 export const menuDishTypeValues = new Set(Object.keys(dishTypes));
@@ -33,7 +34,7 @@ const ingredientPatterns = {
   chicken: /鸡肉|鸡排|鸡丝|鸡丁|鸡腿|鸡翅|鸡块|鸡胸|鸡柳|鸡架|鸡胗|黄焖鸡/,
 };
 
-export function deriveMenuTags(name, spec) {
+export function deriveMenuTags(name, spec, source) {
   const menuText = [name, spec].filter(Boolean).join(' ').normalize('NFKC');
   // The dish name takes precedence over size notes in the spec.
   const typeText = name.normalize('NFKC').replace(/\([^)]*\)\s*$/g, '').trim();
@@ -56,6 +57,7 @@ export function deriveMenuTags(name, spec) {
     basis: 'menu_text',
     heat,
     dishType,
+    mealRole: menuMealRole({ name, spec, source, dishType }),
     tasteCodes,
     mentionedIngredients,
     ingredientList: 'unknown',
