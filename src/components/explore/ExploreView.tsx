@@ -131,6 +131,24 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       );
   }, [filteredStalls, searchQuery, selectedTag, sortBy]);
 
+  const activeCanteen = view === 'canteens'
+    ? campusDirectory.find(item => item.id === selectedCanteenId)
+    : undefined;
+  if (activeCanteen) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <CanteenDetailView
+          canteen={activeCanteen}
+          campusId={selectedCampus?.id || ''}
+          stalls={campusStalls}
+          searchQuery={searchQuery}
+          onBack={() => onSelectCanteen(null)}
+          onSelectStall={openStall}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* 4317-Style Hero Banner */}
@@ -262,24 +280,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       )}
 
       {/* View 1: 4317 Canteens Directory with Right Rail (or Selected Canteen) */}
-      {view === 'canteens' && (() => {
-        const activeCanteen =
-          selectedCampus?.id === 'shnu-fengxian' && selectedCanteenId
-            ? canteens4317.find((item) => item.id === selectedCanteenId) || null
-            : null;
-        if (activeCanteen) {
-          return (
-            <CanteenDetailView
-              canteen={activeCanteen}
-              campusId={selectedCampus?.id || ''}
-              stalls={filteredStalls}
-              searchQuery={searchQuery}
-              onBack={() => onSelectCanteen(null)}
-              onSelectStall={openStall}
-            />
-          );
-        }
-        return (
+      {view === 'canteens' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 space-y-5">
             <div className="flex items-center justify-between">
@@ -440,8 +441,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             </div>
           </aside>
         </div>
-        );
-      })()}
+      )}
 
       {/* View 2: Interactive Campus Map Browser */}
       {view === 'map' && (
