@@ -4,10 +4,11 @@ import { useRouter } from '../../context/RouterContext';
 import type { Stall } from '../../types';
 import { StallCard } from './StallCard';
 import { CampusMapBrowser } from './CampusMapBrowser';
-import { FormalCatalogPanel } from './FormalCatalogPanel';
+import { FormalCatalogPanel, StudentDishCard } from './FormalCatalogPanel';
 import { CanteenDetailView } from './CanteenDetailView';
 import { canteenDirectory as canteens4317, canteenDirectoryIds } from '../../data/canteenDirectory';
 import { Search, SlidersHorizontal, Sparkles, ArrowRight, Map, Rows3, Plus, Heart, MapPin, Dice5, FileCheck2 } from 'lucide-react';
+import { getRandomCatalogDish, type Mvp2CandidateSnapshot } from '../../services/campusData';
 
 interface ExploreViewProps {
   searchQuery: string;
@@ -48,6 +49,23 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'popular'>('popular');
   const [selectedTag, setSelectedTag] = useState('全部');
   const [showFormalCatalog, setShowFormalCatalog] = useState<boolean>(true);
+  const [randomDish, setRandomDish] = useState<Mvp2CandidateSnapshot | null>(null);
+  const [randomStatus, setRandomStatus] = useState('');
+  const [randomLoading, setRandomLoading] = useState(false);
+
+  const drawDish = async () => {
+    setRandomLoading(true);
+    setRandomStatus('正在抽取菜品…');
+    try {
+      const item = await getRandomCatalogDish(randomDish?.dishId);
+      setRandomDish(item);
+      setRandomStatus(item ? '' : '当前暂无可抽取的菜品。');
+    } catch {
+      setRandomStatus('抽取失败，请再试一次。');
+    } finally {
+      setRandomLoading(false);
+    }
+  };
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -340,14 +358,26 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               <Dice5 className="w-16 h-16 absolute right-3 top-6 text-[#c1cfa9] transform rotate-12" />
               <h3 className="text-xl font-bold text-[#253a32] mt-4 mb-2">选择困难？<br />让随机来帮忙。</h3>
               <p className="text-xs text-[#82956d] leading-relaxed">
-                在真实目录里挑一处，也许会遇到新的喜欢。
+                随机抽取一道有价格、正常供应的奉贤菜品。
               </p>
               <button
-                onClick={onRecommend}
-                className="mt-5 w-full py-2.5 rounded-xl bg-[#234d40] hover:bg-[#1a3b31] text-white text-xs font-bold transition"
+                type="button"
+                onClick={drawDish}
+                disabled={randomLoading}
+                className="mt-5 w-full py-2.5 rounded-xl bg-[#234d40] hover:bg-[#1a3b31] text-white text-xs font-bold transition disabled:opacity-60"
               >
-                抽一个目的地 →
+                {randomDish ? '换一道菜' : '随机抽一道菜'}
               </button>
+              <div aria-live="polite">
+                {randomStatus && <p className="mt-3 text-xs text-[#4b5b44]">{randomStatus}</p>}
+                {randomDish && (
+                  <div className="mt-3 rounded-xl border border-[#dce3d0] bg-white">
+                    <StudentDishCard name={randomDish.name} stallName={randomDish.stallName}
+                      canteenName={randomDish.canteenName} floor={randomDish.floor}
+                      priceFen={randomDish.price.amountFen} stallId={randomDish.stallId} />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Progress / Map Card */}

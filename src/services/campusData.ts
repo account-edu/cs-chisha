@@ -134,6 +134,7 @@ export interface Mvp2RecommendationRequest {
   stallId: string | null;
   mealType: Mvp2MealType;
   heat?: MenuHeat | null;
+  dishType?: MenuDishType | null;
   budgetMaxFen: number;
   tasteConstraints: Mvp2TasteConstraint[];
   dietaryConstraints: Mvp2DietaryConstraint[];
@@ -362,6 +363,7 @@ export function buildM01SelectionRequest(input: {
   stallId?: string | null;
   mealType: string;
   heat?: MenuHeat | null;
+  dishType?: MenuDishType | null;
   budgetYuan: string;
   selectedTasteCodes: string[];
   selectedDietaryCodes: string[];
@@ -409,12 +411,19 @@ export function buildM01SelectionRequest(input: {
       stallId: input.stallId ? input.stallId.trim() : null,
       mealType: input.mealType as Mvp2MealType,
       ...(input.heat ? { heat: input.heat } : {}),
+      ...(input.dishType ? { dishType: input.dishType } : {}),
       budgetMaxFen: parsedBudget.fen,
       tasteConstraints,
       dietaryConstraints,
       allowAI: Boolean(input.allowAI),
     },
   };
+}
+
+export async function getRandomCatalogDish(previous?: string): Promise<Mvp2CandidateSnapshot | null> {
+  const query = previous ? '?' + new URLSearchParams({ previous }) : '';
+  const response = await fetch(`${apiBaseUrl}/api/catalog/random${query}`);
+  return (await parseMvp2Response<{ item: Mvp2CandidateSnapshot | null }>(response)).item;
 }
 
 async function parseMvp2Response<T>(response: Response): Promise<T> {

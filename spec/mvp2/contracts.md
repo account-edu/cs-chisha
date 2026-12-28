@@ -44,6 +44,10 @@
 
 `dishType` 使用 [菜品类型代码](../../src/data/menu-dish-types.json) 按 `tags.dishType` 筛选。类型由菜名规则推导，归类不明确时使用 `other`。页码模式可传正整数 `page`，默认 1，响应包含实际页码 `page`、筛选后的条目数 `totalItems` 和页数 `totalPages`。目录缩减时超出的页码回到最后一页，无结果时页码为 1、总页数为 0。`page` 与 `cursor` 不能同时传入，现有游标查询仍可使用。
 
+**GET /api/catalog/random** 返回 `{ item }`。从奉贤正式目录中抽取有已核验堂食价、标为正常供应且档口和食堂未关闭的菜品。传入 `previous` 可在候选超过一道时避免连抽重复。无候选时 `item` 为 null。
+
+「干饭百事通」将问题中的食堂、预算、餐次、类型和口味填入选餐条件，由用户确认。选餐请求可带 `dishType`。登录并逐次授权后可由 DeepSeek 重排合格候选。Cloudflare 通过 `DEEPSEEK_MENU_API_KEY` 提供服务端密钥，通过 `DEEPSEEK_MENU_DAILY_LIMIT` 限制每日请求次数。密钥缺失、超时、额度用完或返回无效时回到规则排序。发送给模型的数据包含结构化口味与候选公开菜单字段。
+
 当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。
 
 **POST /api/mvp2/recommendations** 以 [MVP1 选餐契约](../mvp1-recommendation-contract.md)为基线。预算为 100 至 20000 整数分。指定 breakfast、lunch、dinner、snack 时仅使用明确标注该餐次的菜品，选择 `any` 时包含餐次未标注的正式菜品。可选 `heat` 与公开目录含义一致。规则按位置、餐次、辣度、可比较堂食价、预算、硬性忌口、供应情况筛选。供应未知仍可返回。先按口味提示命中数降序，再按堂食价和规格 ID 升序返回最多三个候选。硬忌口证据不足时返回 `evidence_insufficient`。学生页提交规则选餐时使用 `allowAI: false`。

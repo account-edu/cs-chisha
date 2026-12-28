@@ -8,7 +8,7 @@ import { loadStore, persistStore } from './storage.js';
 import { communityRoute } from './community.js';
 import { createRecommender } from './recommendations.js';
 import { createMenuAdmin, publicCatalog } from './menu.js';
-import { createMenuRecommender } from './menu-selection.js';
+import { createMenuRecommender, randomMenuDish } from './menu-selection.js';
 import { profile as cleanProfile, price as cleanPrice } from './validation.js';
 
 const defaultRoot = import.meta.url ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..') : '/';
@@ -199,6 +199,9 @@ async function handle(request, response) {
 
   if (method === 'GET' && pathName === '/api/catalog') {
     return json(response, 200, { requestId: randomUUID(), ...publicCatalog(store, url.searchParams) });
+  }
+  if (method === 'GET' && pathName === '/api/catalog/random') {
+    return json(response, 200, { item: randomMenuDish(store, url.searchParams.get('previous')) });
   }
   if (method === 'POST' && pathName === '/api/mvp2/recommendations') {
     const input = await bodyJson(request);

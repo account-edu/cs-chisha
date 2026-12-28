@@ -227,7 +227,7 @@ const AppContent: React.FC = () => {
               <StallDetail stall={routeStall} onBack={handleBackFromStall} backLabel={backLabel(from, stallFallbackRoute)} />
             ) : activeTab === 'ai' ? (
               <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                <FormalCatalogPanel stalls={stalls.filter(stall => stall.campusId === 'shnu-fengxian')} />
+                <FormalCatalogPanel assistant stalls={stalls.filter(stall => stall.campusId === 'shnu-fengxian')} />
               </div>
             ) : activeTab === 'reviews' ? (
               route.name === 'review' ? <ReviewDetailView reviewId={route.reviewId} /> : <CommunityView />
