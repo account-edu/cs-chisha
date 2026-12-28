@@ -14,7 +14,7 @@ export class ChishaBackend extends DurableObject {
         storage: cloudStorage(ctx.storage, maps),
         sessionStore: cloudSessions(ctx.storage.sql),
         publicRequest: true,
-        menuChat: createMenuChat(env, ctx.storage.sql),
+        menuChat: createMenuChat(env, ctx.storage.sql, (...args) => fetch(...args)),
         fetchImpl: (...args) => fetch(...args),
       });
       // Isolates can host multiple object instances. Each server needs its own routing port.
