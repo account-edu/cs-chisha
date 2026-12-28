@@ -56,7 +56,7 @@ export function createMenuChat(env, sql, fetchImpl = globalThis.fetch) {
     if (Buffer.byteLength(menu) > 360_000) return { status: 503, message: '正式目录暂时超出单次对话容量。' };
     if (!reserve()) return { status: 429, message: '今天的 AI 对话次数已用完，请明天再试。' };
 
-    let answer;
+    let payload;
     try {
       const response = await fetchImpl('https://api.deepseek.com/chat/completions', {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
@@ -74,12 +74,19 @@ export function createMenuChat(env, sql, fetchImpl = globalThis.fetch) {
       });
       if (!response.ok) {
         await response.body?.cancel();
+        console.warn('菜单对话模型 HTTP 状态', response.status);
         return { status: 503, message: '干饭百事通暂时无法回复，请稍后重试。' };
       }
-      const payload = await response.json();
+      payload = await response.json();
+    } catch (error) {
+      console.warn('菜单对话模型连接失败', error?.name || 'Error');
+      return { status: 503, message: '干饭百事通暂时无法回复，请稍后重试。' };
+    }
+    let answer;
+    try {
       answer = JSON.parse(payload.choices?.[0]?.message?.content || '{}');
     } catch {
-      return { status: 503, message: '干饭百事通暂时无法回复，请稍后重试。' };
+      return { status: 502, message: '这次回复没有通过菜单核对，请换个问法或重试。' };
     }
     if (catalogRevision(getStore()) !== revision) return { status: 409, message: '菜单刚刚更新了，请重试刚才的问题。' };
     if (typeof answer?.reply !== 'string' || !answer.reply.trim() || answer.reply.length > 1500 ||
