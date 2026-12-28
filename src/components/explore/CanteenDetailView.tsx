@@ -108,7 +108,7 @@ export const CanteenDetailView: React.FC<CanteenDetailViewProps> = ({
   const floors = place?.floors || [];
 
   return (
-    <section className="space-y-5">
+    <section aria-label={`${canteen.name}档口总览`} className="space-y-5">
       <div className="rounded-2xl bg-[#fffefa] border border-[#e7e7df] p-5 sm:p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
