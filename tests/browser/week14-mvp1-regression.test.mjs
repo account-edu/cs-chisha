@@ -32,7 +32,7 @@ test('MVP1 SCOPE-01 到 SCOPE-04 浏览器回归', async t => {
     return response.json();
   };
 
-  await page.goto((await startWeb()) + '/next-meal');
+  await page.goto((await startWeb()) + '/');
   const empty = (await submit()).result;
   assert.equal(empty.reasonCode, 'catalog_empty');
   assert.deepEqual(empty.candidates, []);
@@ -40,7 +40,7 @@ test('MVP1 SCOPE-01 到 SCOPE-04 浏览器回归', async t => {
   t.diagnostic('SCOPE-03 空正式目录无演示候选');
 
   await fixture.publish([dish('验收鸡腿饭', 15)]);
-  await page.goto((await startWeb()) + '/next-meal');
+  await page.goto((await startWeb()) + '/');
   await panel.getByLabel('就餐餐次').selectOption('lunch');
   const match = await submit();
   assert.equal(match.result.candidates[0].price.amountFen, 1500);

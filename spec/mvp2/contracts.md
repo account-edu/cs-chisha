@@ -48,7 +48,7 @@
 
 正式目录和推荐快照提供 `tags.mealRole`，取值为 `main`（主菜）、`side`（饮料、配菜或加料等）和 `unknown`（待确认）。已导入菜单按来源行匹配原表的明确加料区，结合菜名和规格判定。「按预算与口味选餐」通过 `mainDishOnly: true` 将主菜筛选应用在价格判断及规则或 AI 排序之前。目录保留原始菜品。
 
-「干饭百事通」将问题中的食堂、预算、餐次、类型和口味填入选餐条件，由用户确认。选餐请求可带 `dishType`。登录、逐次授权并提交有效的 `aiAccessCode` 后可由 DeepSeek 重排合格候选。Cloudflare 分别管理供应商密钥 `DEEPSEEK_MENU_API_KEY` 和网页口令摘要 `DEEPSEEK_MENU_ACCESS_CODE_SHA256`，并通过 `DEEPSEEK_MENU_DAILY_LIMIT` 限制每日请求次数。校验失败返回 `ai_access_denied` 并展示规则排序，模型调用额度不发生变化。配置缺失、超时、额度用完或结果无效时也回到规则排序。模型请求只包含结构化口味与公开候选菜单字段。
+「干饭百事通」是 `/next-meal` 的独立对话页面。先 POST `/api/menu-chat/unlock` 验证网页 AI 口令，再 POST `/api/menu-chat` 提交口令和最近对话。每次对话从正式目录读取奉贤菜单并与对话发给 DeepSeek。推荐卡片仅使用服务端目录的菜名、价位和档口数据。无效口令返回 403，不占模型额度；额度用完返回 429；菜单变化、模型不可用或返回无效时提示重试。普通目录页继续使用规则选餐。服务端通过 `DEEPSEEK_MENU_API_KEY`、`DEEPSEEK_MENU_ACCESS_CODE_SHA256` 与 `DEEPSEEK_MENU_DAILY_LIMIT` 管理调用。
 
 当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。
 

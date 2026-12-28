@@ -141,7 +141,6 @@ export interface Mvp2RecommendationRequest {
   tasteConstraints: Mvp2TasteConstraint[];
   dietaryConstraints: Mvp2DietaryConstraint[];
   allowAI: boolean;
-  aiAccessCode?: string;
 }
 
 export interface Mvp2CandidateSnapshot {

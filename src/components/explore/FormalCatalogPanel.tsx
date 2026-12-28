@@ -29,8 +29,6 @@ import {
 import { Link } from '../../context/RouterContext';
 import { canteenDirectory } from '../../data/canteenDirectory';
 import dishTypes from '../../data/menu-dish-types.json';
-import { readMealQuestion } from '../../services/mealQuestion';
-import { useApp } from '../../context/AppContext';
 import { resolveCandidateStallId } from '../../services/stallLinks';
 
 interface SelectionSubmission {
@@ -47,7 +45,6 @@ interface SelectionSubmission {
 }
 
 interface FormalCatalogPanelProps {
-  assistant?: boolean;
   campusId?: string;
   stalls?: Array<{ id: string; name: string; areaId?: string; areaName?: string }>;
   onResultHandOff?: (payload: SelectionSubmission & { response: Mvp2RecommendationResponse }) => void;
@@ -120,17 +117,10 @@ const REASON_CODE_LABELS: Record<string, { title: string; desc: string }> = {
 };
 
 export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
-  assistant = false,
   campusId = 'shnu-fengxian',
   stalls = [],
   onResultHandOff,
 }) => {
-  const { currentUser, openAuthModal } = useApp();
-  const [question, setQuestion] = useState('');
-  const [questionStatus, setQuestionStatus] = useState('');
-  const [allowAI, setAllowAI] = useState(false);
-  const aiAccessInput = useRef<HTMLInputElement>(null);
-  const selectionFormRef = useRef<HTMLFormElement>(null);
   // Catalog filter & pagination state
   const [canteenId, setCanteenId] = useState<string>('');
   const [stallId, setStallId] = useState<string>('');
@@ -304,11 +294,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   };
 
   const executeSelectionSubmit = async (retry?: SelectionSubmission) => {
-    let submission = retry && {
-      ...retry,
-      request: { ...retry.request, allowAI: false },
-    };
-    let accessCode: string | undefined;
+    let submission = retry;
     if (!submission) {
       const built = buildM01SelectionRequest({
         campusId,
@@ -322,7 +308,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         selectedTasteCodes,
         selectedDietaryCodes,
         customDietaryText,
-        allowAI: assistant && Boolean(currentUser) && allowAI,
+        allowAI: false,
       });
 
       if (!built.ok) {
@@ -330,11 +316,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         return;
       }
       setFieldErrors({});
-      if (built.payload.allowAI) {
-        accessCode = aiAccessInput.current?.value.trim();
-        if (aiAccessInput.current) aiAccessInput.current.value = '';
-      }
-      setAllowAI(false);
       submission = {
         request: built.payload,
         rawForm: { mealType, budgetYuan, canteenId, stallId, selectedTasteCodes, selectedDietaryCodes, customDietaryText },
@@ -354,10 +335,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
     let pending = inflightSelections.current.get(key);
     if (!pending) {
-      pending = submitMvp2Recommendations({
-        ...submission.request,
-        ...(accessCode ? { aiAccessCode: accessCode } : {}),
-      }).finally(() => {
+      pending = submitMvp2Recommendations(submission.request).finally(() => {
         inflightSelections.current.delete(key);
       });
       inflightSelections.current.set(key, pending);
@@ -403,45 +381,12 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
     executeSelectionSubmit();
   };
 
-  const applyQuestion = (event: React.FormEvent) => {
-    event.preventDefault();
-    const answer = readMealQuestion(question);
-    if (!answer.matched) {
-      setQuestionStatus('可以试试「金桂苑，18 元以内，想吃清淡的米饭」。');
-      return;
-    }
-    if (answer.canteenId) {
-      setCanteenId(answer.canteenId);
-      setStallId('');
-    }
-    if (answer.budget) setBudgetYuan(answer.budget);
-    if (answer.mealType) setMealType(answer.mealType);
-    if (answer.dishType) setDishType(answer.dishType);
-    if (answer.mild) setHeat('mild');
-    if (answer.tasteCodes.length) setSelectedTasteCodes(answer.tasteCodes);
-    if (answer.hardDiet) setCustomDietaryText(question.trim());
-    setQuestionStatus(answer.hardDiet ? '已保留忌口要求，请核对条件。' : '已填入识别到的条件，请核对后选餐。');
-    selectionFormRef.current?.scrollIntoView({ block: 'start' });
-    selectionFormRef.current?.focus({ preventScroll: true });
-  };
 
   return (
     <section
       aria-label="M01 正式餐品目录与选餐条件输入"
       className="rounded-2xl bg-[#fffefa] border border-[#dce3d3] p-5 sm:p-7 space-y-6 shadow-xs"
     >
-      {assistant && (
-        <form onSubmit={applyQuestion} className="space-y-3 rounded-xl border border-[#dce3d0] bg-[#f4f6ee] p-5">
-          <label htmlFor="meal-question" className="block text-xl font-bold text-[#253a32]">干饭百事通</label>
-          <input id="meal-question" value={question} onChange={event => setQuestion(event.target.value)}
-            maxLength={100} required placeholder="例如：金桂苑，18 元以内，想吃清淡的米饭"
-            className="w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2 text-sm" />
-          <button className="rounded-lg bg-[#234d40] px-4 py-2 text-sm font-bold text-white" type="submit">
-            填入选餐条件
-          </button>
-          {questionStatus && <p className="text-xs text-[#4b5b44]" role="status">{questionStatus}</p>}
-        </form>
-      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#e8ece0] pb-4">
         <div>
@@ -733,8 +678,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         {/* Right 5 Cols: M01 Condition Input Form -> M02 / M03 */}
         <div className="lg:col-span-5 space-y-4">
           <form
-            ref={selectionFormRef}
-            tabIndex={-1}
             onSubmit={handleSelectionFormSubmit}
             className="scroll-mt-28 rounded-xl bg-[#f4f6ee] border border-[#dce3d0] p-5 space-y-4"
           >
@@ -745,14 +688,6 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
               </div>
             </div>
             <p className="text-xs text-[#738267]">只推荐标记为主菜的菜品。沿用目录中的食堂、档口、菜品类型和辣度。</p>
-            {assistant && (
-              <p className="text-xs text-[#4b5b44]">
-                {CANTEEN_OPTIONS.find(item => item.id === canteenId)?.name}
-                {stallId && ` · ${selectableStalls.find(item => item.id === stallId)?.name || '已选档口'}`}
-                {' · '}{dishType ? dishTypes[dishType] : '全部类型'}
-                {heat && ` · ${{ spicy: '有辣味提示', mild: '标注不辣或清淡', unknown: '辣度未知' }[heat]}`}
-              </p>
-            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-[#4b5b44]">
@@ -876,31 +811,11 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
               )}
             </div>
 
-            {assistant && (
-              <div className="text-xs text-[#4b5b44]">
-                {currentUser ? (
-                  <>
-                    <label className="flex items-start gap-2">
-                      <input className="mt-0.5" type="checkbox" checked={allowAI} onChange={event => setAllowAI(event.target.checked)} />
-                      <span>本次允许 DeepSeek 根据口味对正式菜品排序。</span>
-                    </label>
-                    {allowAI && (
-                      <label className="mt-2 block">
-                        网页 AI 专用口令
-                        <input ref={aiAccessInput} type="password" required autoComplete="off"
-                          pattern="[a-f0-9]{32}" maxLength={32}
-                          className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2" />
-                      </label>
-                    )}
-                  </>
-                ) : <button type="button" onClick={() => openAuthModal('login')} className="underline">登录后可使用 AI 排序</button>}
-              </div>
-            )}
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl bg-[#bd4a2f] hover:bg-[#a63f27] text-white text-xs font-bold transition shadow-xs"
             >
-              {assistant && allowAI ? '开始 AI 选餐' : '提交选餐条件（堂食规则筛选）'}
+              提交选餐条件（堂食规则筛选）
             </button>
           </form>
 
@@ -949,7 +864,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                       onClick={() => executeSelectionSubmit(lastSubmission)}
                       className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700"
                     >
-                      {lastSubmittedPayload.allowAI ? '按原条件重试规则选餐' : '用原条件手动重试'}
+                      用原条件手动重试
                     </button>
                     <button
                       type="button"
@@ -970,14 +885,8 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                         <span>
                           匹配成功（共 {recommendationResult.result.candidates.length} 条正式规格）
-                          {assistant && (recommendationResult.aiMode === 'deepseek' ? ' · DeepSeek 排序' : ' · 规则排序')}
                         </span>
                       </div>
-                      {lastSubmittedPayload.allowAI && recommendationResult.fallbackReason && (
-                        <p role="status">{recommendationResult.fallbackReason === 'ai_access_denied'
-                          ? 'AI 口令无效，已显示规则推荐。请重新勾选 AI 并输入专用口令。'
-                          : '本次 AI 排序暂不可用，已显示规则推荐。'}</p>
-                      )}
                       {recommendationResult.result.candidates.map((cand) => {
                         const stallId = resolveCandidateStallId(cand, catalogItems, stalls);
                         return (
