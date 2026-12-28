@@ -401,7 +401,7 @@ export function formalMenu(store, facilities = menuFacilities(store)) {
         sourceType: row.source ? sourceType : null, checkedAt: row.checkedAt, supplyStatus: row.supplyStatus,
         canteenOperatingStatus: closed(place) ? 'closed' : 'unknown',
         stallOperatingStatus: closed(stall) || closed(window) ? 'closed' : 'unknown',
-        mealTypes: row.mealTypes, tags: deriveMenuTags(row.name, row.spec),
+        mealTypes: row.mealTypes, tags: deriveMenuTags(row.name, row.spec, row.source),
         priceId: row.reviewId, evidenceId: row.reviewId,
       };
     });

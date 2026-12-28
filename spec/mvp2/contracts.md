@@ -46,6 +46,8 @@
 
 **GET /api/catalog/random** 返回 `{ item }`。从奉贤正式目录中抽取有已核验堂食价、标为正常供应且档口和食堂未关闭的菜品。传入 `previous` 可在候选超过一道时避免连抽重复。无候选时 `item` 为 null。
 
+正式目录和推荐快照提供 `tags.mealRole`，取值为 `main`（主菜）、`side`（饮料、配菜或加料等）和 `unknown`（待确认）。已导入菜单按来源行匹配原表的明确加料区，结合菜名和规格判定。「按预算与口味选餐」通过 `mainDishOnly: true` 将主菜筛选应用在价格判断及规则或 AI 排序之前。目录保留原始菜品。
+
 「干饭百事通」将问题中的食堂、预算、餐次、类型和口味填入选餐条件，由用户确认。选餐请求可带 `dishType`。登录并逐次授权后可由 DeepSeek 重排合格候选。Cloudflare 通过 `DEEPSEEK_MENU_API_KEY` 提供服务端密钥，通过 `DEEPSEEK_MENU_DAILY_LIMIT` 限制每日请求次数。密钥缺失、超时、额度用完或返回无效时回到规则排序。发送给模型的数据包含结构化口味与候选公开菜单字段。
 
 当前已发布规格保存一个 priceFen 和该修订核验的来源。已知价格的 priceChannel 为 dine_in。外卖价暂缓录入及发布，对应的历史双渠道设计见 [ADR-003](../../adr/003-verified-menu-storage.md)。

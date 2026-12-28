@@ -23,6 +23,7 @@ export interface MenuTextTags {
   basis: 'menu_text';
   heat: MenuHeat;
   dishType?: MenuDishType;
+  mealRole?: 'main' | 'side' | 'unknown';
   tasteCodes: string[];
   mentionedIngredients: string[];
   ingredientList: 'unknown';
@@ -135,6 +136,7 @@ export interface Mvp2RecommendationRequest {
   mealType: Mvp2MealType;
   heat?: MenuHeat | null;
   dishType?: MenuDishType | null;
+  mainDishOnly?: boolean;
   budgetMaxFen: number;
   tasteConstraints: Mvp2TasteConstraint[];
   dietaryConstraints: Mvp2DietaryConstraint[];
@@ -364,6 +366,7 @@ export function buildM01SelectionRequest(input: {
   mealType: string;
   heat?: MenuHeat | null;
   dishType?: MenuDishType | null;
+  mainDishOnly?: boolean;
   budgetYuan: string;
   selectedTasteCodes: string[];
   selectedDietaryCodes: string[];
@@ -412,6 +415,7 @@ export function buildM01SelectionRequest(input: {
       mealType: input.mealType as Mvp2MealType,
       ...(input.heat ? { heat: input.heat } : {}),
       ...(input.dishType ? { dishType: input.dishType } : {}),
+      ...(input.mainDishOnly ? { mainDishOnly: true } : {}),
       budgetMaxFen: parsedBudget.fen,
       tasteConstraints,
       dietaryConstraints,

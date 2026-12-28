@@ -22,6 +22,7 @@ function selectionInput(input, facilities) {
   check(meals.has(input.mealType), 'mealType', 'unknown_meal_type');
   check(input.heat == null || menuHeatValues.has(input.heat), 'heat', 'invalid_enum');
   check(input.dishType == null || menuDishTypeValues.has(input.dishType), 'dishType', 'invalid_enum');
+  check(input.mainDishOnly === undefined || typeof input.mainDishOnly === 'boolean', 'mainDishOnly', 'boolean_required');
   check(Number.isInteger(input.budgetMaxFen) && input.budgetMaxFen >= 100 && input.budgetMaxFen <= 20000,
     'budgetMaxFen', 'out_of_range');
   check(constraints(input.tasteConstraints, false), 'tasteConstraints', 'invalid_constraint');
@@ -63,7 +64,8 @@ function choose(store, input, facilities) {
   if (input.dietaryConstraints.some(item => item.kind === 'unparsed')) {
     return { reasonCode: 'evidence_insufficient', candidates: [] };
   }
-  const scoped = rows.filter(row => (!input.canteenId || row.canteenId === input.canteenId) &&
+  const scoped = rows.filter(row => (!input.mainDishOnly || row.tags.mealRole === 'main') &&
+    (!input.canteenId || row.canteenId === input.canteenId) &&
     (!input.stallId || row.stallId === input.stallId) && (input.mealType === 'any' || row.mealTypes.includes(input.mealType)) &&
     (!input.heat || row.tags.heat === input.heat) &&
     (!input.dishType || row.tags.dishType === input.dishType) && row.priceFen !== null);
