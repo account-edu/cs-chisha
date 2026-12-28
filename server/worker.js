@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { httpServerHandler } from 'cloudflare:node';
 import { createApplication } from './app.js';
 import { cloudSessions, cloudStorage } from './cloud-storage.js';
-import { createMenuAI } from './menu-ai.js';
+import { createMenuChat } from './menu-ai.js';
 import maps from '../src/mock/maps.json';
 
 export class ChishaBackend extends DurableObject {
@@ -14,7 +14,7 @@ export class ChishaBackend extends DurableObject {
         storage: cloudStorage(ctx.storage, maps),
         sessionStore: cloudSessions(ctx.storage.sql),
         publicRequest: true,
-        menuAI: createMenuAI(env, ctx.storage.sql),
+        menuChat: createMenuChat(env, ctx.storage.sql),
         fetchImpl: (...args) => fetch(...args),
       });
       // Isolates can host multiple object instances. Each server needs its own routing port.

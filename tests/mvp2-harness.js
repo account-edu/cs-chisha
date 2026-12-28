@@ -49,6 +49,7 @@ export async function start(t, options = {}) {
       },
       sessionStore: sessions,
       menuAI: options.menuAI,
+      menuChat: options.menuChat,
       now: () => control.time,
       storage: {
         load: async () => {

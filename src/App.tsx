@@ -5,7 +5,7 @@ import { Navbar } from './components/layout/Navbar';
 import { CampusHierarchySelector } from './components/layout/CampusHierarchySelector';
 import { ExploreView, canteenDirectoryIds } from './components/explore/ExploreView';
 import { StallDetail } from './components/stall/StallDetail';
-import { FormalCatalogPanel } from './components/explore/FormalCatalogPanel';
+import { MealChat } from './components/ai/MealChat';
 import { CommunityView } from './components/review/CommunityView';
 import { ReviewDetailView } from './components/review/ReviewDetailView';
 import { UserProfileView } from './components/profile/UserProfileView';
@@ -226,9 +226,7 @@ const AppContent: React.FC = () => {
             {routeStall && activeTab === 'explore' ? (
               <StallDetail stall={routeStall} onBack={handleBackFromStall} backLabel={backLabel(from, stallFallbackRoute)} />
             ) : activeTab === 'ai' ? (
-              <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                <FormalCatalogPanel assistant stalls={stalls.filter(stall => stall.campusId === 'shnu-fengxian')} />
-              </div>
+              <MealChat />
             ) : activeTab === 'reviews' ? (
               route.name === 'review' ? <ReviewDetailView reviewId={route.reviewId} /> : <CommunityView />
             ) : activeTab === 'profile' ? (

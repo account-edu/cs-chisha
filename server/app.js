@@ -13,7 +13,7 @@ import { profile as cleanProfile, price as cleanPrice } from './validation.js';
 
 const defaultRoot = import.meta.url ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..') : '/';
 
-export async function createApplication({ root = defaultRoot, dataDir, env = process.env, fetchImpl = globalThis.fetch, storage, sessionStore = new Map(), publicRequest = false, menuAI, now = Date.now } = {}) {
+export async function createApplication({ root = defaultRoot, dataDir, env = process.env, fetchImpl = globalThis.fetch, storage, sessionStore = new Map(), publicRequest = false, menuAI, menuChat, now = Date.now } = {}) {
 const projectRoot = root;
 const storeDir = path.resolve(dataDir || env.CHISHA_DATA_DIR || path.join(projectRoot, '.data'));
 const storeFile = path.join(storeDir, 'chisha.json');
@@ -209,6 +209,20 @@ async function handle(request, response) {
   if (method === 'POST' && pathName === '/api/mvp2/recommendations') {
     const input = await bodyJson(request);
     return json(response, 200, { requestId: randomUUID(), ...await recommendMenu(input, () => store, session) });
+  }
+  if (method === 'POST' && (pathName === '/api/menu-chat/unlock' || pathName === '/api/menu-chat')) {
+    const input = await bodyJson(request);
+    if (!menuChat) return json(response, 503, { message: '干饭百事通暂未启用。' });
+    if (!menuChat.authorize(input?.code)) return json(response, 403, { message: 'AI 专用口令不正确。' });
+    if (pathName.endsWith('/unlock')) return json(response, 200, { ok: true });
+    const history = input.history;
+    if (!Array.isArray(history) || !history.length || history.length > 10 || history.at(-1)?.role !== 'user' ||
+        !history.every(message => message && ['user', 'assistant'].includes(message.role) &&
+          typeof message.text === 'string' && message.text.trim() && message.text.length <= 1600)) {
+      return json(response, 400, { message: '请输入有效的菜品问题。' });
+    }
+    const { status, ...reply } = await menuChat.reply(history.map(({ role, text }) => ({ role, text })), () => store);
+    return json(response, status, reply);
   }
   if (/^\/api\/admin\/menu-(?:imports|reviews)(?:\/|$)/.test(pathName)) {
     const user = session ? null : await currentSession(request);
