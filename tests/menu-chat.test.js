@@ -21,6 +21,7 @@ test('独立对话只向正确口令开放，模型读取完整目录并引用�
     DEEPSEEK_MENU_ACCESS_CODE_SHA256: createHash('sha256').update(code).digest('hex'),
   }, sql, async (_url, request) => {
     calls++;
+    assert.equal(request.redirect, 'manual', '模型请求不跟随重定向，兼容 Worker 当前运行日期');
     const messages = JSON.parse(request.body).messages;
     const menu = JSON.parse(messages[0].content.split('\n正式菜单：')[1]);
     const history = JSON.parse(messages[1].content);
