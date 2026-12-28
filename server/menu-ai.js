@@ -1,11 +1,20 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+
 export function createMenuAI(env, sql, fetchImpl = globalThis.fetch) {
   const key = env.DEEPSEEK_MENU_API_KEY?.trim();
+  const accessHash = env.DEEPSEEK_MENU_ACCESS_CODE_SHA256?.trim();
   const dailyLimit = Number(env.DEEPSEEK_MENU_DAILY_LIMIT);
-  if (!key || !Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 1000) return undefined;
+  if (!key || !/^[a-f0-9]{64}$/.test(accessHash || '') ||
+      !Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 1000) return undefined;
 
+  const expectedHash = Buffer.from(accessHash, 'hex');
   sql.exec('CREATE TABLE IF NOT EXISTS menu_ai_quota (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)');
   return {
     timeoutMs: 8000,
+    authorize(code) {
+      if (typeof code !== 'string' || !/^[a-f0-9]{32}$/.test(code)) return false;
+      return timingSafeEqual(createHash('sha256').update(code).digest(), expectedHash);
+    },
     adapter: {
       reserve({ signal }) {
         if (signal.aborted) return false;

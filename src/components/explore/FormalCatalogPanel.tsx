@@ -129,6 +129,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   const [question, setQuestion] = useState('');
   const [questionStatus, setQuestionStatus] = useState('');
   const [allowAI, setAllowAI] = useState(false);
+  const aiAccessInput = useRef<HTMLInputElement>(null);
   const selectionFormRef = useRef<HTMLFormElement>(null);
   // Catalog filter & pagination state
   const [canteenId, setCanteenId] = useState<string>('');
@@ -303,7 +304,11 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
   };
 
   const executeSelectionSubmit = async (retry?: SelectionSubmission) => {
-    let submission = retry;
+    let submission = retry && {
+      ...retry,
+      request: { ...retry.request, allowAI: false },
+    };
+    let accessCode: string | undefined;
     if (!submission) {
       const built = buildM01SelectionRequest({
         campusId,
@@ -325,6 +330,10 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
         return;
       }
       setFieldErrors({});
+      if (built.payload.allowAI) {
+        accessCode = aiAccessInput.current?.value.trim();
+        if (aiAccessInput.current) aiAccessInput.current.value = '';
+      }
       setAllowAI(false);
       submission = {
         request: built.payload,
@@ -345,7 +354,10 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
 
     let pending = inflightSelections.current.get(key);
     if (!pending) {
-      pending = submitMvp2Recommendations(submission.request).finally(() => {
+      pending = submitMvp2Recommendations({
+        ...submission.request,
+        ...(accessCode ? { aiAccessCode: accessCode } : {}),
+      }).finally(() => {
         inflightSelections.current.delete(key);
       });
       inflightSelections.current.set(key, pending);
@@ -867,10 +879,20 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
             {assistant && (
               <div className="text-xs text-[#4b5b44]">
                 {currentUser ? (
-                  <label className="flex items-start gap-2">
-                    <input className="mt-0.5" type="checkbox" checked={allowAI} onChange={event => setAllowAI(event.target.checked)} />
-                    <span>本次允许 DeepSeek 根据已选口味和正式菜品调整推荐顺序。</span>
-                  </label>
+                  <>
+                    <label className="flex items-start gap-2">
+                      <input className="mt-0.5" type="checkbox" checked={allowAI} onChange={event => setAllowAI(event.target.checked)} />
+                      <span>本次允许 DeepSeek 根据口味对正式菜品排序。</span>
+                    </label>
+                    {allowAI && (
+                      <label className="mt-2 block">
+                        网页 AI 专用口令
+                        <input ref={aiAccessInput} type="password" required autoComplete="off"
+                          pattern="[a-f0-9]{32}" maxLength={32}
+                          className="mt-1 w-full rounded-xl border border-[#d6dfd0] bg-white px-3 py-2" />
+                      </label>
+                    )}
+                  </>
                 ) : <button type="button" onClick={() => openAuthModal('login')} className="underline">登录后可使用 AI 排序</button>}
               </div>
             )}
@@ -927,7 +949,7 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                       onClick={() => executeSelectionSubmit(lastSubmission)}
                       className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700"
                     >
-                      用原条件手动重试
+                      {lastSubmittedPayload.allowAI ? '按原条件重试规则选餐' : '用原条件手动重试'}
                     </button>
                     <button
                       type="button"
@@ -952,7 +974,9 @@ export const FormalCatalogPanel: React.FC<FormalCatalogPanelProps> = ({
                         </span>
                       </div>
                       {lastSubmittedPayload.allowAI && recommendationResult.fallbackReason && (
-                        <p role="status">本次 AI 排序暂不可用，已显示规则推荐。</p>
+                        <p role="status">{recommendationResult.fallbackReason === 'ai_access_denied'
+                          ? 'AI 口令无效，已显示规则推荐。请重新勾选 AI 并输入专用口令。'
+                          : '本次 AI 排序暂不可用，已显示规则推荐。'}</p>
                       )}
                       {recommendationResult.result.candidates.map((cand) => {
                         const stallId = resolveCandidateStallId(cand, catalogItems, stalls);
