@@ -59,7 +59,7 @@ export function createMenuChat(env, sql, fetchImpl = globalThis.fetch) {
     let payload;
     try {
       const response = await fetchImpl('https://api.deepseek.com/chat/completions', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(25000),
         headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: env.DEEPSEEK_MENU_MODEL || 'deepseek-flash',
