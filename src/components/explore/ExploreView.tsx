@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useRouter } from '../../context/RouterContext';
 import type { Stall } from '../../types';
@@ -41,7 +41,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   currentSubView,
   onSubViewChange,
 }) => {
-  const { stalls, filteredStalls, selectedCampus, setIsContributeModalOpen, currentUser, toggleFavoriteCanteen, openAuthModal } = useApp();
+  const { stalls, stallsReady, stallsError, filteredStalls, selectedCampus, setIsContributeModalOpen, currentUser, toggleFavoriteCanteen, openAuthModal } = useApp();
   const { navigate } = useRouter();
   const openStall = (stall: Stall) => navigate({ name: 'stall', stallId: stall.id });
   const view = currentSubView;
@@ -49,6 +49,30 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'popular'>('popular');
   const [selectedTag, setSelectedTag] = useState('全部');
   const [showFormalCatalog, setShowFormalCatalog] = useState<boolean>(true);
+  const canteenHeading = useRef<HTMLHeadingElement>(null);
+  const [canteenJump, setCanteenJump] = useState(0);
+  const campusDirectory = selectedCampus?.id === 'shnu-fengxian' ? canteens4317 : [];
+  const canteenCount = campusDirectory.filter(place => place.id.startsWith('canteen-')).length;
+  const campusStalls = stalls.filter(stall => stall.campusId === selectedCampus?.id);
+  const standaloneShops = campusDirectory.filter(place => place.id.startsWith('shop-') &&
+    !campusStalls.some(stall => stall.areaId === place.areaId));
+  const shopCount = stallsReady && !stallsError
+    ? String(campusStalls.length + standaloneShops.length).padStart(2, '0')
+    : '—';
+
+  useEffect(() => {
+    if (!canteenJump || currentSubView !== 'canteens' || selectedCanteenId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const heading = canteenHeading.current;
+      if (!heading) return;
+      const navbar = document.getElementById('site-navbar');
+      if (navbar) heading.style.scrollMarginTop = `${navbar.getBoundingClientRect().height + 16}px`;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+      setCanteenJump(0);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [canteenJump, currentSubView, selectedCanteenId]);
   const [randomDish, setRandomDish] = useState<Mvp2CandidateSnapshot | null>(null);
   const [randomStatus, setRandomStatus] = useState('');
   const [randomLoading, setRandomLoading] = useState(false);
@@ -134,7 +158,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               帮我选一处 ↗
             </button>
             <button
-              onClick={() => setView('canteens')}
+              onClick={() => {
+                if (view !== 'canteens' || selectedCanteenId) onSelectCanteen(null);
+                setCanteenJump(jump => jump + 1);
+              }}
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#234d40] hover:bg-black/5 transition"
             >
               逛逛食堂 →
@@ -164,12 +191,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       {/* 4317-Style Intro Strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 items-center gap-4 py-4 px-2 border-b border-[#e7e8df] text-xs text-[#828e76]">
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
-          <strong className="text-2xl font-serif text-[#253a32]">{selectedCampus?.id === 'shnu-fengxian' ? '04' : '00'}</strong>
+          <strong className="text-2xl font-serif text-[#253a32]">{String(canteenCount).padStart(2, '0')}</strong>
           <span>处校园食堂</span>
         </div>
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
-          <strong className="text-2xl font-serif text-[#253a32]">{selectedCampus?.id === 'shnu-fengxian' ? '01' : '00'}</strong>
-          <span>家校内店铺</span>
+          <strong className="text-2xl font-serif text-[#253a32]">{shopCount}</strong>
+          <span>家店铺与档口</span>
         </div>
         <div className="flex items-center gap-3 border-r border-[#e7e8df] pr-4">
           <strong className="text-lg font-semibold text-[#74865d]">地图</strong>
@@ -229,7 +256,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
         <div>
           <FormalCatalogPanel
             campusId={selectedCampus?.id || ''}
-            stalls={stalls.filter((stall) => stall.campusId === selectedCampus?.id)}
+            stalls={campusStalls}
           />
         </div>
       )}
@@ -258,7 +285,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[10px] tracking-widest text-[#81936f] font-semibold">CAMPUS CANTEENS</span>
-                <h2 className="text-xl font-bold text-[#253a32]">从这里，开启一顿好饭</h2>
+                <h2 ref={canteenHeading} tabIndex={-1} className="scroll-mt-36 text-xl font-bold text-[#253a32] lg:scroll-mt-20">从这里，开启一顿好饭</h2>
               </div>
               <button
                 onClick={() => setView('stalls')}
@@ -271,7 +298,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             {/* 4317 Canteen Cards Grid */}
             {selectedCampus?.id === 'shnu-fengxian' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {canteens4317.map((c) => {
+                {campusDirectory.map((c) => {
                   const isFav = !!currentUser?.favorites?.canteenIds?.includes(c.id);
                   return (
                     <article
