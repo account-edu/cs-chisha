@@ -1,6 +1,6 @@
 import { campusId, catalogRevision, compare, facilityIssues, formalMenu, invalidConditions, menuFacilities } from './menu.js';
 import { mealValues } from './menu-workbook.js';
-import { menuHeatValues } from './menu-tags.js';
+import { menuDishTypeValues, menuHeatValues } from './menu-tags.js';
 
 const meals = new Set([...mealValues.values(), 'any']);
 const unavailable = new Set(['sold_out', 'discontinued', 'closed']);
@@ -21,6 +21,7 @@ function selectionInput(input, facilities) {
   check(input.campusId === campusId, 'campusId', 'campus_mismatch');
   check(meals.has(input.mealType), 'mealType', 'unknown_meal_type');
   check(input.heat == null || menuHeatValues.has(input.heat), 'heat', 'invalid_enum');
+  check(input.dishType == null || menuDishTypeValues.has(input.dishType), 'dishType', 'invalid_enum');
   check(Number.isInteger(input.budgetMaxFen) && input.budgetMaxFen >= 100 && input.budgetMaxFen <= 20000,
     'budgetMaxFen', 'out_of_range');
   check(constraints(input.tasteConstraints, false), 'tasteConstraints', 'invalid_constraint');
@@ -47,6 +48,15 @@ function snapshot(row) {
   };
 }
 
+const canServe = row => !unavailable.has(row.supplyStatus) &&
+  row.canteenOperatingStatus !== 'closed' && row.stallOperatingStatus !== 'closed';
+
+export function randomMenuDish(store, previousId) {
+  const candidates = formalMenu(store).filter(row => row.priceFen !== null && row.supplyStatus === 'available' && canServe(row));
+  const alternatives = candidates.length > 1 ? candidates.filter(row => row.dishId !== previousId) : candidates;
+  return alternatives.length ? snapshot(alternatives[Math.floor(Math.random() * alternatives.length)]) : null;
+}
+
 function choose(store, input, facilities) {
   const rows = formalMenu(store, facilities);
   if (!rows.length) return { reasonCode: 'catalog_empty', candidates: [] };
@@ -55,14 +65,14 @@ function choose(store, input, facilities) {
   }
   const scoped = rows.filter(row => (!input.canteenId || row.canteenId === input.canteenId) &&
     (!input.stallId || row.stallId === input.stallId) && (input.mealType === 'any' || row.mealTypes.includes(input.mealType)) &&
-    (!input.heat || row.tags.heat === input.heat) && row.priceFen !== null);
+    (!input.heat || row.tags.heat === input.heat) &&
+    (!input.dishType || row.tags.dishType === input.dishType) && row.priceFen !== null);
   if (!scoped.length) return { reasonCode: 'no_match', candidates: [] };
   const withinBudget = scoped.filter(row => row.priceFen <= input.budgetMaxFen);
   if (!withinBudget.length) return { reasonCode: 'over_budget', candidates: [] };
   // Menu wording cannot verify ingredients or cross-contact.
   if (input.dietaryConstraints.length) return { reasonCode: 'evidence_insufficient', candidates: [] };
-  const available = withinBudget.filter(row => !unavailable.has(row.supplyStatus) &&
-    row.canteenOperatingStatus !== 'closed' && row.stallOperatingStatus !== 'closed');
+  const available = withinBudget.filter(canServe);
   if (!available.length) return { reasonCode: 'no_supply', candidates: [] };
   const preferred = new Set(input.tasteConstraints.map(item => item.code));
   const tasteScore = row => row.tags.tasteCodes.filter(code => preferred.has(code)).length;

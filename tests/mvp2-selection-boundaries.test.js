@@ -212,6 +212,24 @@ test('全部候选无供应时返回 no_supply', async t => {
   assert.equal((await a.select()).result.reasonCode, 'no_supply');
 });
 
+test('随机菜品只使用正常供应、有堂食价的正式菜品，重新抽取时换一道', async t => {
+  const a = await start(t);
+  const path = '/api/catalog/random';
+  assert.equal((await a.api(path)).payload.item, null);
+  await a.publish([
+    dish('鸡腿饭', 13), dish('牛肉面', 11), dish('停售菜', 6, '停售'),
+    dish('供应未知菜', 7, '未知'), dish('待查价', null),
+  ]);
+  const first = (await a.api(path)).payload.item;
+  const second = (await a.api(path + '?previous=' + first.dishId)).payload.item;
+  assert.deepEqual([first.name, second.name].sort(), ['牛肉面', '鸡腿饭'].sort());
+  assert.ok(first.stallId);
+  assert.equal(first.price.channel, 'dine_in');
+  assert.equal(first.supply.status, 'available');
+  const rice = await a.select({ mealType: 'any', dishType: 'rice' });
+  assert.deepEqual(rice.result.candidates.map(item => item.name), ['鸡腿饭']);
+});
+
 test('损坏目录返回 500 server_error，且不泄露内部路径', async t => {
   const a = await start(t);
   await a.publish([dish('正常菜', 10)]);
